@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:o="urn:schemas-microsoft-com:office:office">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="x-apple-disable-message-reformatting">
+    <title></title>
+    <!--[if mso]>
+    <noscript>
+        <xml>
+            <o:OfficeDocumentSettings>
+                <o:PixelsPerInch>96</o:PixelsPerInch>
+            </o:OfficeDocumentSettings>
+        </xml>
+    </noscript>
+    <![endif]-->
+    <style>
+        table,
+        td,
+        div,
+        h1,
+        p {
+            font-family: Arial, sans-serif;
+        }
+
+        a:link {
+            color: red;
+        }
+
+        a:hover {
+            color: hotpink;
+        }
+    </style>
+</head>
+
+<body style="margin:0;padding:0;">
+    <table role="presentation" style="width:100%;border-collapse:collapse;border:0;border-spacing:0;background:#ffffff;">
+        <tr>
+            <td align="center" style="padding:0;">
+                <table role="presentation" style="width:602px;border-collapse:collapse;border:0 solid #cccccc;border-spacing:0;text-align:left;">
+                    <tr>
+                        <td style="padding:0;">
+                            <table role="presentation" style="width:602px;border-collapse:collapse;border:0 solid #cccccc;border-spacing:0;text-align:left;">
+                                <tr>
+                                    <td align="left" style="padding:0;background:#efefef;">
+                                        <img src="https://www.lbs.edu.ng/email/email-logo.png" alt="" width="174" style="height:auto;display:block;padding:15px;" />
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td align="center" style="padding:0;">
+                                        <img src="https://www.lbs.edu.ng/email/email-header.png" alt="" width="100%" style="height:auto;display:block;" />
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td style="padding:36px 30px 42px 30px;">
+                                        <table role="presentation" style="width:100%;border-collapse:collapse;border:0;border-spacing:0;">
+                                            <tr>
+                                                <td style="padding:0 0 36px 0;color:#153643;">
+                                                    <h1 style="font-size:24px;margin:0 0 20px 0;font-family:Arial,sans-serif;">New Ticket Created</h1>
+                                                    <p style="margin:0 0 12px 0;font-size:16px;line-height:24px;font-family:Arial,sans-serif;">
+                                                        <strong style="font-size:16px;line-height:24px;font-family:Arial,sans-serif;">Title:</strong> {{ $ticket->title }}<br />
+                                                        <strong style="font-size:16px;line-height:24px;font-family:Arial,sans-serif;">Content:</strong> {{ $ticket->content }}<br />
+                                                        <strong style="font-size:16px;line-height:24px;font-family:Arial,sans-serif;">Assigned To:</strong> {{ $ticket->assignedAdmin->name ?? 'Unassigned' }}<br />
+                                                        <strong style="font-size:16px;line-height:24px;font-family:Arial,sans-serif;">Priority:</strong> {{ $ticket->priority->name ?? 'N/A' }}<br />
+                                                        <strong style="font-size:16px;line-height:24px;font-family:Arial,sans-serif;">Status:</strong> {{ $ticket->status->name ?? 'N/A' }}<br />
+                                                        <strong style="font-size:16px;line-height:24px;font-family:Arial,sans-serif;">Created At:</strong> {{ $ticket->created_at->format('Y-m-d H:i:s') }}<br />
+                                                        <strong style="font-size:16px;line-height:24px;font-family:Arial,sans-serif;">Created By:</strong> {{ $ticket->createdBy->name ?? 'N/A' }}<br />
+                                                        <strong style="font-size:16px;line-height:24px;font-family:Arial,sans-serif;">Updated At:</strong> {{ $ticket->updated_at->format('Y-m-d H:i:s') }}<br />
+                                                        <strong style="font-size:16px;line-height:24px;font-family:Arial,sans-serif;">Updated By:</strong> {{ $ticket->updatedBy->name ?? 'N/A' }}<br />
+                                                    </p>
+                                                    <p style="margin:0;font-size:16px;line-height:24px;font-family:Arial,sans-serif;"><a href="{{ config('app.frontend_url') }}/tickets/{{ base64_encode((string) $ticket->id) }}" style="color:#002F3E;text-decoration:underline;">View Tickets</a></p>
+                                                </td>
+                                            </tr>
+
+                                            <tr>
+                                                <td style="padding:30px;background:#243B5D;">
+                                                    <table role="presentation" style="width:100%;border-collapse:collapse;border:0;border-spacing:0;font-size:9px;font-family:Arial,sans-serif;">
+                                                        <tr>
+                                                            <td style="padding:0;width:50%;" align="left">
+                                                                <p style="margin:0;font-size:14px;line-height:16px;font-family:Arial,sans-serif;color:#ffffff;">
+                                                                    Lagos Business School &copy; <script>
+                                                                        document.write(new Date().getFullYear())
+                                                                    </script><br /><a href="https://www.lbs.edu.ng/contact" style="color:#ffffff;text-decoration:underline;">Unsubscribe</a>
+                                                                </p>
+                                                            </td>
+                                                            <td style="padding:0;width:50%;" align="right">
+                                                                <table role="presentation" style="border-collapse:collapse;border:0;border-spacing:0;">
+                                                                    <tr>
+                                                                        <td style="padding:0 0 0 10px;width:38px;">
+                                                                            <a href="https://twitter.com/LBSNigeria/" target="_blank" style="color:#ffffff;"><img src="https://www.lbs.edu.ng/email/tw.png" alt="LBS on Twitter" width="24" style="height:auto;display:block;border:0;" /></a>
+                                                                        </td>
+                                                                        <td style="padding:0 0 0 10px;width:38px;">
+                                                                            <a href="https://www.facebook.com/LagosBusinessSchool/" target="_blank" style="color:#ffffff;"><img src="https://www.lbs.edu.ng/email/fb.png" alt="LBS on Facebook" width="24" style="height:auto;display:block;border:0;" /></a>
+                                                                        </td>
+                                                                        <td style="padding:0 0 0 10px;width:38px;">
+                                                                            <a href="https://www.linkedin.com/school/lagos-business-school/" target="_blank" style="color:#ffffff;"><img src="https://www.lbs.edu.ng/email/ln.png" alt="LBS on LinkedIn" width="24" style="height:auto;display:block;border:0;" /></a>
+                                                                        </td>
+                                                                        <td style="padding:0 0 0 10px;width:38px;">
+                                                                            <a href="https://www.youtube.com/user/LagosBusinessSchool/" target="_blank" style="color:#ffffff;"><img src="https://www.lbs.edu.ng/email/yt.png" alt="LBS on Youtube" width="24" style="height:auto;display:block;border:0;" /></a>
+                                                                        </td>
+                                                                    </tr>
+                                                                </table>
+                                                            </td>
+                                                        </tr>
+                                                    </table>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+</body>
+
+</html>
