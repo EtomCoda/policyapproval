@@ -182,7 +182,7 @@ class DocRoomRequestController extends Controller
         return $request->validate([
             'requester_name' => 'required|string',
             'requester_email' => 'required|email',
-            'programme_title' => 'nullable|string',
+            'programme_title' => 'required|string',
             'department_id' => 'nullable|exists:departments,id',
             'department_other' => 'nullable|string',
             'purpose' => 'required|in:Official,Personal',
