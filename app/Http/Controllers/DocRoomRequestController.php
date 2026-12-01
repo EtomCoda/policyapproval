@@ -99,7 +99,7 @@ class DocRoomRequestController extends Controller
             'paper_type' => $validated['paper_type'],
             'paper_output' => $validated['paper_output'],
             'remark' => $validated['remark'] ?? null,
-            'pickup_preference' => $validated['pickup_preference'],
+            'pickup_preference' => $validated['pickup_preference'] ?? null,
             'consent' => true,
             'status_id' => $pendingStatusId,
         ]);
@@ -149,7 +149,7 @@ class DocRoomRequestController extends Controller
             'paper_type' => $validated['paper_type'],
             'paper_output' => $validated['paper_output'],
             'remark' => $validated['remark'] ?? null,
-            'pickup_preference' => $validated['pickup_preference'],
+            'pickup_preference' => $validated['pickup_preference'] ?? null,
             'consent' => true,
             'status_id' => $pendingStatusId,
         ]);
@@ -192,7 +192,7 @@ class DocRoomRequestController extends Controller
             'total_copies' => 'required|integer|min:1',
             'paper_type' => 'required|string',
             'paper_output' => 'required|array',
-            'pickup_preference' => 'required|in:Immediately on arrival,Before 12 noon,Before close of business (4:30pm),Tomorrow',
+            'pickup_preference' => 'nullable|in:Immediately on arrival,Before 12 noon,Before close of business (4:30pm),Tomorrow',
             'remark' => 'nullable|string',
             'consent' => 'required|accepted',
             'files' => 'nullable|array',
