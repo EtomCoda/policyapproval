@@ -2,40 +2,50 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use App\Models\Status;
-use App\Models\Ticket;
 use App\Models\Category;
 use App\Models\Department;
-use Faker\Factory as Faker;
+use App\Models\Priority;
+use App\Models\Status;
+use App\Models\Ticket;
+use App\Models\User;
+use App\Models\UserRole;
 use Illuminate\Database\Seeder;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 
 class TicketSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     *
-     * @return void
-     */
-    public function run()
+    public function run(): void
     {
-        $faker = Faker::create();
+        $requester = User::where('email', 'etomdanielex@gmail.com')->firstOrFail();
+        $assignedAdmin = User::whereIn(
+            'user_role_id',
+            UserRole::whereIn('name', ['admin', 'support1', 'support2'])->select('id')
+        )->first();
+        $department = Department::query()->first();
+        $category = Category::query()->first();
+        $priority = Priority::query()->first();
+        $status = Status::query()->first();
 
-        // Create 20 fake requests associated with users
+        if (!$assignedAdmin || !$department || !$category || !$priority || !$status) {
+            throw new \RuntimeException(
+                'Ticket seed data requires an admin/support user, department, category, priority, and status.'
+            );
+        }
+
         foreach (range(1, 20) as $index) {
-            Ticket::create([
-                'user_id' => User::inRandomOrder()->first()->id, // Random user
-                'title' => $faker->sentence, // Random title
-                'priority_id' => $faker->numberBetween(1, 5), // Random priority
-                'category_id' => $faker->numberBetween(1, 5), // Random category
-                'sub_categories' => json_encode(Category::inRandomOrder()->limit(3)->pluck('id')->toArray()), // Random sub-categories
-                'assigned_admin_id' => User::where('role', 'admin')->inRandomOrder()->first()->id, // Random admin
-                'department_id' => Department::inRandomOrder()->first()->id, // Random department
-                'status_id' => Status::inRandomOrder()->first()->id, // Random status
-                'content' => $faker->sentence,
-                'files' => $faker->optional()->url, // Random URL or null
-            ]);
+            Ticket::firstOrCreate(
+                ['title' => sprintf('Database seed ticket %02d', $index)],
+                [
+                    'user_id' => $requester->id,
+                    'content' => 'Sample ticket content for local development.',
+                    'department_id' => $department->id,
+                    'status_id' => $status->id,
+                    'category_id' => $category->id,
+                    'sub_categories' => [],
+                    'assigned_admin_id' => $assignedAdmin->id,
+                    'priority_id' => $priority->id,
+                    'files' => null,
+                ]
+            );
         }
     }
 }

@@ -15,13 +15,19 @@ class DatabaseSeeder extends Seeder
     public function run()
     {
         $this->call([
-            VendorCategorySeeder::class,
-            VendorSeeder::class,
+            PolicyStatusSeeder::class,
+            PolicyCategorySeeder::class,
             DepartmentsTableSeeder::class,
             StatusesTableSeeder::class,
+            UserRoleSeeder::class,
+            PrioritySeeder::class,
             UserSeeder::class,
-            ResponseSeeder::class,
+            CategorySeeder::class,
+            LocationSeeder::class,
+            FaqSeeder::class,
             TicketSeeder::class,
-            CategorySeeder::class]);
+            ResponseSeeder::class,
+            SamplePolicySeeder::class,
+        ]);
     }
 }

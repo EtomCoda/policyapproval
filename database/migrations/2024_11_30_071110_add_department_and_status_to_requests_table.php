@@ -13,6 +13,10 @@ return new class extends Migration
      */
     public function up()
     {
+        if (!Schema::hasTable('requests')) {
+            return;
+        }
+
         Schema::table('requests', function (Blueprint $table) {
             $table->foreignId('department_id')->nullable()->constrained()->onDelete('cascade');
             $table->foreignId('status_id')->nullable()->constrained()->onDelete('cascade');
@@ -26,6 +30,10 @@ return new class extends Migration
      */
     public function down()
     {
+        if (!Schema::hasTable('requests')) {
+            return;
+        }
+
         Schema::table('requests', function (Blueprint $table) {
             $table->dropForeign(['department_id']);
             $table->dropColumn('department_id');

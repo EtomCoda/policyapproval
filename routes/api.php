@@ -19,6 +19,7 @@ use App\Http\Controllers\IncidentController;
 use App\Http\Controllers\AnalysisController;
 use App\Http\Controllers\DocRoomRequestController;
 use App\Http\Controllers\DocRoomStatusController;
+use App\Http\Controllers\PolicyController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\MicrosoftController;
 
@@ -80,6 +81,23 @@ Route::middleware(['throttle:custom-throttle'])->group(function () {
 //Route::middleware(['auth:sanctum', 'throttle:custom-throttle'])->group(function () {
 Route::middleware(['auth:sanctum'])->group(function () {
 
+    //Routes for Policies
+    Route::get('/policies', [PolicyController::class, 'index']);
+    Route::post('/policies', [PolicyController::class, 'store']);
+    Route::get('/policies/due-for-review', [PolicyController::class, 'dueForReview']);
+    Route::get('/policies/{policy}', [PolicyController::class, 'show']);
+    Route::put('/policies/{policy}', [PolicyController::class, 'update']);
+    Route::delete('/policies/{policy}', [PolicyController::class, 'destroy']);
+    Route::post('/policies/{policy}/submit', [PolicyController::class, 'submit']);
+    Route::post('/policies/{policy}/approve', [PolicyController::class, 'approve']);
+    Route::post('/policies/{policy}/request-revision', [PolicyController::class, 'requestRevision']);
+    Route::post('/policies/{policy}/reject', [PolicyController::class, 'reject']);
+    Route::post('/policies/{policy}/publish', [PolicyController::class, 'publish']);
+    Route::post('/policies/{policy}/archive', [PolicyController::class, 'archive']);
+    Route::get('/policies/{policy}/history', [PolicyController::class, 'history']);
+    Route::post('/policies/{policy}/attachments', [PolicyController::class, 'storeAttachment']);
+    Route::get('/policies/{policy}/attachments/{attachment}/download', [PolicyController::class, 'downloadAttachment']);
+
     //Routes for Tickets
     //Route::apiResource('tickets', TicketController::class);
     Route::get('/tickets', [TicketController::class, 'index']);
@@ -96,7 +114,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::get('/tickets/admin/{adminId}', [TicketController::class, 'getByAssignedAdmin']);
     Route::put('/tickets/reassign/{id}', [TicketController::class, 'reassignTicket']); //add to controller
 
-    // Routes for 
+    // Routes for
     //Route::resource('tickets', TicketController::class);
 
     // Routes for Responses

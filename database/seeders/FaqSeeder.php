@@ -4,9 +4,8 @@ namespace Database\Seeders;
 
 use App\Models\Faq;
 use App\Models\Category;
+use App\Models\User;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
 
 class FaqSeeder extends Seeder
 {
@@ -31,12 +30,18 @@ class FaqSeeder extends Seeder
             return;
         }
 
+        $userId = User::query()->value('id');
+        if ($userId === null) {
+            $this->command->warn('No users found. Seeder aborted.');
+            return;
+        }
+
         for ($i = 0; $i < 20; $i++) {
             Faq::create([
                 'category_id' => fake()->randomElement($categories),
                 'question' => fake()->sentence(6, true) . '?',
                 'response' => fake()->paragraph(2, true),
-                'created_by' => 2, // adjust as needed
+                'created_by' => $userId,
             ]);
         }
     }

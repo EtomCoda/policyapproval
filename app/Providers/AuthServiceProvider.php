@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Models\Request;
 use App\Policies\RequestPolicy;
+use App\Models\Policy;
+use App\Policies\PolicyPolicy;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
 
@@ -17,6 +19,7 @@ class AuthServiceProvider extends ServiceProvider
     protected $policies = [
         // 'App\Models\Model' => 'App\Policies\ModelPolicy',
         Request::class => RequestPolicy::class,
+        Policy::class => PolicyPolicy::class,
     ];
 
     /**

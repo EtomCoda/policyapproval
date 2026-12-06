@@ -24,7 +24,10 @@ class DepartmentsTableSeeder extends Seeder
         ];
 
         foreach ($departments as $department) {
-            Department::create($department);
+            Department::updateOrCreate(
+                ['name' => $department['name']],
+                ['hod_id' => $department['hod_id']]
+            );
         }
     }
 }

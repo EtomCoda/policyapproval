@@ -2,30 +2,23 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
-use Illuminate\Database\Seeder;
 use App\Models\Response;
-use App\Models\Request as UserRequest;
-use Faker\Factory as Faker;
+use App\Models\Ticket;
+use Illuminate\Database\Seeder;
 
 class ResponseSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     *
-     * @return void
-     */
-    public function run()
+    public function run(): void
     {
-        $faker = Faker::create();
-
-        // Create 30 fake responses associated with requests
-        foreach (range(1, 30) as $index) {
-            Response::create([
-                'request_id' => UserRequest::inRandomOrder()->first()->id, // Random request
-                'content' => $faker->paragraph,
-                'files' => $faker->optional()->url, // Random URL or null
-            ]);
+        foreach (Ticket::query()->limit(30)->get() as $ticket) {
+            Response::firstOrCreate(
+                ['ticket_id' => $ticket->id],
+                [
+                    'user_id' => $ticket->user_id,
+                    'content' => 'Sample response for local development.',
+                    'files' => null,
+                ]
+            );
         }
     }
 }

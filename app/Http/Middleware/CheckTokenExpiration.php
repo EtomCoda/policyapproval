@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
+use Laravel\Sanctum\TransientToken;
 
 class CheckTokenExpiration
 {
@@ -23,7 +24,12 @@ class CheckTokenExpiration
             // Get the current access token
             $token = $user->currentAccessToken();
 
-            if ($token && $token->created_at->addDays(1)->isPast()) {
+            if (
+                $token
+                && !($token instanceof TransientToken)
+                && $token->created_at
+                && Carbon::parse($token->created_at)->addDays(1)->isPast()
+            ) {
                 $token->delete(); // Revoke token
                 return response()->json(['message' => 'Token expired. Please login again.'], 401);
             }

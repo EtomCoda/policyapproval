@@ -1,0 +1,205 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\PolicyStatus;
+use App\Models\PolicyVersion;
+use App\Models\User;
+use App\Models\UserRole;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class PolicyWorkflowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+    }
+
+    public function test_policy_requires_sponsor_compliance_and_management_approval(): void
+    {
+        $ownerRole = UserRole::create(['name' => 'user', 'is_admin' => false]);
+        $reviewerRole = UserRole::create(['name' => 'support1', 'is_admin' => false]);
+        $complianceRole = UserRole::create(['name' => 'compliance', 'is_admin' => false]);
+        $executiveRole = UserRole::create(['name' => 'executive', 'is_admin' => true]);
+
+        $owner = User::factory()->create(['user_role_id' => $ownerRole->id]);
+        $reviewer = User::factory()->create(['user_role_id' => $reviewerRole->id]);
+        $complianceReviewer = User::factory()->create(['user_role_id' => $complianceRole->id]);
+        $executive = User::factory()->create(['user_role_id' => $executiveRole->id]);
+
+        $this->seedPolicyStatuses();
+
+        Sanctum::actingAs($owner);
+
+        $createResponse = $this->postJson('/api/policies', [
+            'title' => 'Data Retention Policy',
+            'summary' => 'Defines institutional retention periods.',
+            'content' => 'The policy content.',
+            'policy_code' => 'CLIENT-CONTROLLED-CODE',
+        ]);
+
+        $createResponse->assertUnprocessable();
+
+        $createResponse = $this->postJson('/api/policies', [
+            'title' => 'Data Retention Policy',
+            'summary' => 'Defines institutional retention periods.',
+            'content' => 'The policy content.',
+        ]);
+
+        $createResponse
+            ->assertCreated()
+            ->assertJsonPath('status.slug', 'draft');
+
+        $uuid = $createResponse->json('uuid');
+        $policyId = $createResponse->json('id');
+
+        $this->assertSame(
+            'POL-' . str_pad((string) $policyId, 5, '0', STR_PAD_LEFT),
+            $createResponse->json('policy_code')
+        );
+        $this->assertDatabaseCount('policy_versions', 0);
+
+        $this->postJson("/api/policies/{$uuid}/submit")
+            ->assertOk()
+            ->assertJsonPath('status.slug', 'sponsor_review');
+
+        $this->assertDatabaseHas('policy_versions', [
+            'policy_id' => $policyId,
+            'version_number' => 1,
+            'title' => 'Data Retention Policy',
+            'content' => 'The policy content.',
+        ]);
+
+        Sanctum::actingAs($reviewer);
+
+        $this->postJson("/api/policies/{$uuid}/approve", [
+            'comments' => 'Sponsor review complete.',
+        ])
+            ->assertOk()
+            ->assertJsonPath('status.slug', 'assurance_compliance_review');
+
+        $this->postJson("/api/policies/{$uuid}/approve", [
+            'comments' => 'This role cannot approve the compliance stage.',
+        ])->assertForbidden();
+
+        Sanctum::actingAs($complianceReviewer);
+
+        $this->postJson("/api/policies/{$uuid}/approve", [
+            'comments' => 'Assurance and compliance checks complete.',
+        ])
+            ->assertOk()
+            ->assertJsonPath('status.slug', 'management_review');
+
+        Sanctum::actingAs($executive);
+
+        $this->postJson("/api/policies/{$uuid}/approve", [
+            'comments' => 'Management approval complete.',
+        ])
+            ->assertOk()
+            ->assertJsonPath('status.slug', 'approved');
+
+        $this->assertDatabaseHas('policy_approvals', [
+            'stage' => 'sponsor',
+            'decision' => 'approved',
+        ]);
+        $this->assertDatabaseHas('policy_approvals', [
+            'stage' => 'assurance_compliance',
+            'decision' => 'approved',
+        ]);
+        $this->assertDatabaseHas('policy_approvals', [
+            'stage' => 'management',
+            'decision' => 'approved',
+        ]);
+    }
+
+    public function test_resubmission_creates_a_new_snapshot_without_changing_the_previous_version(): void
+    {
+        $ownerRole = UserRole::create(['name' => 'user', 'is_admin' => false]);
+        $sponsorRole = UserRole::create(['name' => 'support1', 'is_admin' => false]);
+        $owner = User::factory()->create(['user_role_id' => $ownerRole->id]);
+        $sponsor = User::factory()->create(['user_role_id' => $sponsorRole->id]);
+        $this->seedPolicyStatuses();
+
+        Sanctum::actingAs($owner);
+
+        $createResponse = $this->postJson('/api/policies', [
+            'title' => 'Original policy title',
+            'content' => 'Original submitted content.',
+        ])->assertCreated();
+
+        $uuid = $createResponse->json('uuid');
+        $policyId = $createResponse->json('id');
+
+        $this->postJson("/api/policies/{$uuid}/submit")->assertOk();
+        $firstVersion = PolicyVersion::where('policy_id', $policyId)
+            ->where('version_number', 1)
+            ->firstOrFail();
+
+        Sanctum::actingAs($sponsor);
+        $this->postJson("/api/policies/{$uuid}/request-revision", [
+            'comments' => 'Please revise the title and content.',
+        ])->assertOk()->assertJsonPath('status.slug', 'revision_requested');
+
+        Sanctum::actingAs($owner);
+        $this->putJson("/api/policies/{$uuid}", [
+            'title' => 'Revised policy title',
+            'content' => 'Revised submitted content.',
+        ])->assertOk();
+
+        $this->assertDatabaseHas('policy_versions', [
+            'id' => $firstVersion->id,
+            'title' => 'Original policy title',
+            'content' => 'Original submitted content.',
+        ]);
+
+        $this->postJson("/api/policies/{$uuid}/submit")->assertOk();
+
+        $this->assertDatabaseHas('policy_versions', [
+            'policy_id' => $policyId,
+            'version_number' => 2,
+            'title' => 'Revised policy title',
+            'content' => 'Revised submitted content.',
+        ]);
+        $this->assertDatabaseCount('policy_versions', 2);
+
+        Sanctum::actingAs($sponsor);
+        $this->postJson("/api/policies/{$uuid}/request-revision", [
+            'comments' => 'Return for a final draft change.',
+        ])->assertOk();
+
+        Sanctum::actingAs($owner);
+        $this->putJson("/api/policies/{$uuid}", [
+            'policy_code' => 'OWNER-CHANGED-CODE',
+        ])->assertUnprocessable();
+    }
+
+    private function seedPolicyStatuses(): void
+    {
+        $statuses = [
+            'draft',
+            'submitted',
+            'sponsor_review',
+            'assurance_compliance_review',
+            'management_review',
+            'revision_requested',
+            'approved',
+            'rejected',
+            'published',
+            'review_due',
+            'archived',
+        ];
+
+        foreach ($statuses as $slug) {
+            PolicyStatus::create([
+                'name' => str($slug)->headline()->toString(),
+                'slug' => $slug,
+            ]);
+        }
+    }
+}

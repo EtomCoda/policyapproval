@@ -15,7 +15,7 @@ return new class extends Migration
     {
         Schema::create('responses', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('ticket_id')->constrained()->onDelete('cascade');
+            $table->unsignedBigInteger('ticket_id');
             $table->text('content');
             $table->text('files')->nullable(); // Nullable 'files' column for file paths
             $table->timestamps();

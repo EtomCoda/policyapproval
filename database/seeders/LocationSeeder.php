@@ -4,41 +4,22 @@ namespace Database\Seeders;
 
 use App\Models\Location;
 use Illuminate\Database\Seeder;
-use Faker\Factory as Faker;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 
 class LocationSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     *
-     * @return void
-     */
     public function run()
     {
-        $faker = Faker::create();
+        for ($i = 1; $i <= 5; $i++) {
+            $parent = Location::updateOrCreate(
+                ['name' => "Sample Campus {$i}", 'parent_location_id' => 0],
+                ['description' => 'Sample top-level location', 'status' => 'active']
+            );
 
-        // Create 5 top-level locations
-        $topLocations = [];
-
-        for ($i = 0; $i < 5; $i++) {
-            $topLocations[] = Location::create([
-                'parent_location_id' => null,
-                'name' => $faker->city,
-                'description' => $faker->optional()->sentence(),
-                'status' => $faker->randomElement(['active', 'inactive']),
-            ]);
-        }
-
-        // For each top-level location, create 3 child locations
-        foreach ($topLocations as $parent) {
-            for ($i = 0; $i < 3; $i++) {
-                Location::create([
-                    'parent_location_id' => $parent->id,
-                    'name' => $faker->city,
-                    'description' => $faker->optional()->sentence(),
-                    'status' => $faker->randomElement(['active', 'inactive']),
-                ]);
+            for ($child = 1; $child <= 3; $child++) {
+                Location::updateOrCreate(
+                    ['name' => "Sample Building {$i}-{$child}", 'parent_location_id' => $parent->id],
+                    ['description' => 'Sample child location', 'status' => 'active']
+                );
             }
         }
     }

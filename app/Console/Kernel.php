@@ -17,6 +17,7 @@ class Kernel extends ConsoleKernel
     {
         // $schedule->command('inspire')->hourly();
     	$schedule->command('tickets:send-sla-reminders')->hourly()->withoutOverlapping(15);
+        $schedule->command('policies:update-review-status')->daily()->withoutOverlapping();
     }
 
     /**

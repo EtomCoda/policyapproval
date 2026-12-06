@@ -1,0 +1,313 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Policy;
+use App\Models\PolicyAttachment;
+use App\Models\PolicyStatus;
+use App\Services\PolicyWorkflow;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
+use Throwable;
+
+class PolicyController extends Controller
+{
+    public function __construct(private PolicyWorkflow $workflow)
+    {
+    }
+
+    public function index(Request $request)
+    {
+        $this->authorize('viewAny', Policy::class);
+
+        $user = $request->user();
+        $query = Policy::with(['status', 'owner', 'department', 'category', 'currentVersion'])
+            ->latest();
+
+        $role = $user->userRole?->name;
+
+        if (!in_array($role, ['executive', 'admin', 'super-admin'], true)) {
+            $query->where(function ($builder) use ($user) {
+                $builder->where('owner_id', $user->id)
+                    ->orWhere('department_id', $user->department_id);
+            });
+        }
+
+        if ($request->filled('status')) {
+            $query->whereHas('status', fn ($builder) =>
+                $builder->where('slug', $request->string('status'))
+            );
+        }
+
+        if ($request->filled('department_id')) {
+            $query->where('department_id', $request->integer('department_id'));
+        }
+
+        if ($request->filled('search')) {
+            $search = $request->string('search');
+            $query->where(function ($builder) use ($search) {
+                $builder->where('title', 'like', "%{$search}%")
+                    ->orWhere('policy_code', 'like', "%{$search}%")
+                    ->orWhere('summary', 'like', "%{$search}%");
+            });
+        }
+
+        return response()->json($query->paginate($request->integer('per_page', 15)));
+    }
+
+    public function store(Request $request)
+    {
+        $this->authorize('create', Policy::class);
+
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'summary' => 'nullable|string',
+            'content' => 'nullable|string',
+            'policy_code' => 'prohibited',
+            'department_id' => 'nullable|exists:departments,id',
+            'category_id' => 'nullable|exists:policy_categories,id',
+        ]);
+
+        $draftStatus = PolicyStatus::where('slug', 'draft')->firstOrFail();
+
+        $policy = DB::transaction(function () use ($validated, $request, $draftStatus) {
+            $policy = Policy::create([
+                ...$validated,
+                'owner_id' => $request->user()->id,
+                'status_id' => $draftStatus->id,
+            ]);
+
+            $policy->update([
+                'policy_code' => $this->generatePolicyCode($policy->id),
+            ]);
+
+            $policy->auditEvents()->create([
+                'actor_id' => $request->user()->id,
+                'event' => 'created',
+                'to_status' => 'draft',
+                'metadata' => [],
+            ]);
+
+            return $policy;
+        });
+
+        return response()->json(
+            $policy->load(['status', 'owner', 'department', 'category', 'versions']),
+            201
+        );
+    }
+
+    public function show(Policy $policy)
+    {
+        $this->authorize('view', $policy);
+
+        return response()->json(
+            $policy->load([
+                'status',
+                'owner',
+                'department',
+                'category',
+                'versions.approvals.approver',
+                'attachments',
+                'auditEvents.actor',
+            ])
+        );
+    }
+
+    public function update(Request $request, Policy $policy)
+    {
+        $this->authorize('update', $policy);
+
+        $validated = $request->validate([
+            'title' => 'sometimes|required|string|max:255',
+            'summary' => 'nullable|string',
+            'content' => 'nullable|string',
+            'policy_code' => 'prohibited',
+            'department_id' => 'nullable|exists:departments,id',
+            'category_id' => 'nullable|exists:policy_categories,id',
+        ]);
+
+        $policy->update($validated);
+
+        $policy->auditEvents()->create([
+            'actor_id' => $request->user()->id,
+            'event' => 'updated',
+            'from_status' => $policy->status?->slug,
+            'to_status' => $policy->status?->slug,
+            'metadata' => [],
+        ]);
+
+        return response()->json(
+            $policy->fresh(['status', 'owner', 'department', 'category', 'versions'])
+        );
+    }
+
+    public function dueForReview(Request $request)
+    {
+        $this->authorize('viewAny', Policy::class);
+
+        $user = $request->user();
+        $role = $user->userRole?->name;
+
+        $query = Policy::with(['status', 'owner', 'department', 'category'])
+            ->whereNotNull('review_date')
+            ->where('review_date', '<=', now()->addDays(30)->toDateString())
+            ->whereHas('status', fn ($builder) =>
+                $builder->whereIn('slug', ['published', 'review_due'])
+            )
+            ->latest('review_date');
+
+        if (!in_array($role, ['executive', 'admin', 'super-admin'], true)) {
+            $query->where(function ($builder) use ($user) {
+                $builder->where('owner_id', $user->id)
+                    ->orWhere('department_id', $user->department_id);
+            });
+        }
+
+        return response()->json($query->paginate($request->integer('per_page', 15)));
+    }
+
+    public function destroy(Policy $policy)
+    {
+        $this->authorize('delete', $policy);
+        $policy->delete();
+
+        return response()->json(null, 204);
+    }
+
+    public function submit(Request $request, Policy $policy)
+    {
+        $this->authorize('submit', $policy);
+        return response()->json($this->workflow->submit($policy, $request->user()));
+    }
+
+    public function approve(Request $request, Policy $policy)
+    {
+        $this->authorize('approve', $policy);
+
+        $validated = $request->validate([
+            'comments' => 'nullable|string',
+        ]);
+
+        return response()->json(
+            $this->workflow->approve($policy, $request->user(), $validated['comments'] ?? null)
+        );
+    }
+
+    public function requestRevision(Request $request, Policy $policy)
+    {
+        $this->authorize('requestRevision', $policy);
+
+        $validated = $request->validate([
+            'comments' => 'required|string',
+        ]);
+
+        return response()->json(
+            $this->workflow->requestRevision($policy, $request->user(), $validated['comments'])
+        );
+    }
+
+    public function reject(Request $request, Policy $policy)
+    {
+        $this->authorize('reject', $policy);
+
+        $validated = $request->validate([
+            'comments' => 'required|string',
+        ]);
+
+        return response()->json(
+            $this->workflow->reject($policy, $request->user(), $validated['comments'])
+        );
+    }
+
+    public function publish(Request $request, Policy $policy)
+    {
+        $this->authorize('publish', $policy);
+
+        $validated = $request->validate([
+            'effective_date' => 'nullable|date',
+            'review_date' => 'nullable|date|after_or_equal:effective_date',
+        ]);
+
+        return response()->json($this->workflow->publish(
+            $policy,
+            $request->user(),
+            $validated['effective_date'] ?? null,
+            $validated['review_date'] ?? null
+        ));
+    }
+
+    public function archive(Request $request, Policy $policy)
+    {
+        $this->authorize('archive', $policy);
+        return response()->json($this->workflow->archive($policy, $request->user()));
+    }
+
+    public function history(Policy $policy)
+    {
+        $this->authorize('view', $policy);
+
+        return response()->json([
+            'versions' => $policy->versions()->with(['submitter', 'approvals.approver'])->get(),
+            'audit_events' => $policy->auditEvents()->with('actor')->get(),
+        ]);
+    }
+
+    public function storeAttachment(Request $request, Policy $policy)
+    {
+        $this->authorize('update', $policy);
+
+        $validated = $request->validate([
+            'file' => 'required|file|mimes:pdf,doc,docx|max:20480',
+        ]);
+
+        $file = $validated['file'];
+        $path = $file->store("policies/{$policy->uuid}", 'private');
+
+        try {
+            $version = $policy->versions()->latest('version_number')->first();
+            $attachment = $policy->attachments()->create([
+                'policy_version_id' => $version?->id,
+                'uploaded_by' => $request->user()->id,
+                'name' => $file->getClientOriginalName(),
+                'disk' => 'private',
+                'path' => $path,
+                'mime_type' => $file->getClientMimeType(),
+                'size' => $file->getSize(),
+            ]);
+        } catch (Throwable $exception) {
+            try {
+                if (! Storage::disk('private')->delete($path)) {
+                    report(new RuntimeException(
+                        "Failed to clean up policy attachment file [{$path}] after its database insert failed."
+                    ));
+                }
+            } catch (Throwable $cleanupException) {
+                report($cleanupException);
+            }
+
+            throw $exception;
+        }
+
+        return response()->json($attachment, 201);
+    }
+
+    public function downloadAttachment(Request $request, Policy $policy, PolicyAttachment $attachment)
+    {
+        $this->authorize('view', $policy);
+
+        abort_if($attachment->policy_id !== $policy->id, 404);
+
+        return Storage::disk($attachment->disk)->download(
+            $attachment->path,
+            $attachment->name
+        );
+    }
+
+    private function generatePolicyCode(int $policyId): string
+    {
+        return 'POL-' . str_pad((string) $policyId, 5, '0', STR_PAD_LEFT);
+    }
+}

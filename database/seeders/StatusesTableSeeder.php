@@ -25,7 +25,10 @@ class StatusesTableSeeder extends Seeder
         ];
 
         foreach ($statuses as $status) {
-            Status::create($status);
+            Status::updateOrCreate(
+                ['name' => $status['name']],
+                []
+            );
         }
     }
 }

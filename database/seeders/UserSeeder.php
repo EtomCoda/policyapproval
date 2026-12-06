@@ -2,53 +2,63 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
 use App\Models\Department;
-use Faker\Factory as Faker;
-use Illuminate\Support\Str;
+use App\Models\User;
+use App\Models\UserRole;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use Illuminate\Support\Str;
 
 class UserSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     *
-     * @return void
-     */
-    public function run()
+    public function run(): void
     {
-        //
-        $faker = Faker::create();
-        // Retrieve all department IDs from the departments table
-        $departments = Department::all();
+        $departmentId = Department::query()->value('id');
 
-        foreach (range(1, 5) as $index) {
-            // Randomly assign a role: admin, super-admin, support1, support2, support3, or user
-            $role = $faker->randomElement(['admin', 'super-admin', 'support1', 'support2', 'support3', 'user']);
+        $users = [
+            [
+                'name' => 'Policy Demo Owner',
+                'email' => 'etomdanielex@gmail.com',
+                'role' => 'user',
+            ],
+            [
+                'name' => 'Policy Demo Sponsor',
+                'email' => 'policy-demo-sponsor@example.test',
+                'role' => 'support1',
+            ],
+            [
+                'name' => 'Policy Demo Administrator',
+                'email' => 'policy-demo-admin@example.test',
+                'role' => 'admin',
+            ],
+            [
+                'name' => 'Policy Demo Compliance Reviewer',
+                'email' => 'policy-demo-compliance@example.test',
+                'role' => 'compliance',
+            ],
+            [
+                'name' => 'Policy Demo Executive',
+                'email' => 'policy-demo-executive@example.test',
+                'role' => 'executive',
+            ],
+        ];
 
-            // Assign department_id only if the role is admin, super-admin, or support*
-            if (in_array($role, ['admin', 'support1', 'support2', 'support3'])) {
-                $departmentId = $departments->isNotEmpty() ? $departments->random()->id : null;
-            } else {
-                $departmentId = null;  // If the role is not admin/support, department_id will be null
+        foreach ($users as $attributes) {
+            $roleId = UserRole::where('name', $attributes['role'])->value('id');
+
+            if (!$roleId) {
+                throw new \RuntimeException("The '{$attributes['role']}' user role must be seeded before users.");
             }
 
-            User::create([
-                'name' => $faker->name,
-                'email' => $faker->unique()->safeEmail,
-                'password' => Hash::make(Str::random(16)), // Random password
-                'department_id' => $departmentId,
-                'role' => $role,
-            ]);
+            User::firstOrCreate(
+                ['email' => $attributes['email']],
+                [
+                    'name' => $attributes['name'],
+                    'password' => Hash::make(Str::random(40)),
+                    'user_role_id' => $roleId,
+                    'department_id' => $departmentId,
+                ]
+            );
         }
-
-        /* // Create a sample user
-        User::create([
-           'name' => 'John Doe',
-           'email' => 'john@example.com',
-           'password' => Hash::make('password123')
-       ]); */
     }
 }
