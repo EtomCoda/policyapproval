@@ -19,6 +19,7 @@ class StatusController extends Controller
      *   tags={"Statuses"},
      *  summary="Get list of statuses",
      * description="Returns all statuses",
+     * security={},
      *   @OA\Response(
      *       response=200,
      *     description="Successful operation"

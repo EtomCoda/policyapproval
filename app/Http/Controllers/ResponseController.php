@@ -27,6 +27,7 @@ class ResponseController extends Controller
      *     tags={"Responses"},
      *     summary="Get list of responses",
      *     description="Returns all responses",
+     *     security={{"sanctum":{}}},
      *     @OA\Response(
      *         response=200,
      *         description="Successful operation"

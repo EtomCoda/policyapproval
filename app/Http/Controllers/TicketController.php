@@ -38,6 +38,7 @@ class TicketController extends Controller
      *     tags={"Tickets"},
      *     summary="Get list of tickets",
      *     description="Returns all tickets",
+     *     security={{"sanctum":{}}},
      *     @OA\Response(
      *         response=200,
      *         description="Successful operation"

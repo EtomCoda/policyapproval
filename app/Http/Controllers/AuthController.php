@@ -25,10 +25,11 @@ class AuthController extends Controller
      */
     /**
      * @OA\Post(
-     *   path="/api/register",
+     *     path="/api/auth/register",
      *  tags={"Auth"},
      *  summary="Register a new user",
      * *  description="Creates a new user and returns the user object",
+     *  security={},
      * *  @OA\RequestBody(
      *   required=true,
      *  *   @OA\JsonContent(

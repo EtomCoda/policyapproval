@@ -1,18 +1,3611 @@
 {
     "openapi": "3.0.0",
     "info": {
-        "title": "Test API",
+        "title": "LBS Support Platform API",
+        "description": "API reference for authentication, tickets, policies, incidents, document room requests, and administration. Protected operations use a Laravel Sanctum bearer token.",
         "version": "1.0.0"
     },
     "paths": {
-        "/api/register": {
+        "/api/auth/login": {
+            "post": {
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Log in and receive a Sanctum token",
+                "operationId": "postOperation001",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "email",
+                                    "password"
+                                ],
+                                "properties": {
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email"
+                                    },
+                                    "password": {
+                                        "type": "string",
+                                        "format": "password"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Authenticated; response contains token"
+                    },
+                    "401": {
+                        "description": "Invalid credentials"
+                    },
+                    "422": {
+                        "description": "Validation error"
+                    }
+                },
+                "security": []
+            }
+        },
+        "/api/auth/logout": {
+            "post": {
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Revoke the current Sanctum token",
+                "operationId": "postOperation002",
+                "responses": {
+                    "200": {
+                        "description": "Logged out"
+                    }
+                }
+            }
+        },
+        "/api/auth/google/redirect": {
+            "get": {
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Begin Google OAuth login",
+                "operationId": "getOperation001",
+                "responses": {
+                    "302": {
+                        "description": "Redirects to Google"
+                    }
+                },
+                "security": []
+            }
+        },
+        "/api/auth/google/callback": {
+            "get": {
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Handle the Google OAuth callback",
+                "operationId": "getOperation002",
+                "responses": {
+                    "302": {
+                        "description": "Completes Google login"
+                    }
+                },
+                "security": []
+            }
+        },
+        "/api/auth/microsoft/redirect": {
+            "get": {
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Begin Microsoft OAuth login",
+                "operationId": "getOperation003",
+                "responses": {
+                    "302": {
+                        "description": "Redirects to Microsoft"
+                    }
+                },
+                "security": []
+            }
+        },
+        "/api/auth/microsoft/callback": {
+            "get": {
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Handle the Microsoft OAuth callback",
+                "operationId": "getOperation004",
+                "responses": {
+                    "302": {
+                        "description": "Completes Microsoft login"
+                    }
+                },
+                "security": []
+            }
+        },
+        "/api/auth/verify-email/{id}": {
+            "get": {
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Verify a user's email address",
+                "operationId": "getOperation005",
+                "responses": {
+                    "200": {
+                        "description": "Verification result"
+                    }
+                },
+                "security": []
+            },
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/auth/verify-email/resend/{id}": {
+            "get": {
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Resend the email verification link",
+                "operationId": "getOperation006",
+                "responses": {
+                    "200": {
+                        "description": "Verification email request handled"
+                    }
+                },
+                "security": []
+            },
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/auth/forgot-password": {
+            "post": {
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Request a password reset link",
+                "operationId": "postOperation003",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "email"
+                                ],
+                                "properties": {
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Reset-link request handled"
+                    }
+                },
+                "security": []
+            }
+        },
+        "/api/auth/reset-password": {
+            "post": {
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Reset a password using a reset token",
+                "operationId": "postOperation004",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "token",
+                                    "email",
+                                    "password",
+                                    "password_confirmation"
+                                ],
+                                "properties": {
+                                    "token": {
+                                        "type": "string"
+                                    },
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email"
+                                    },
+                                    "password": {
+                                        "type": "string",
+                                        "format": "password"
+                                    },
+                                    "password_confirmation": {
+                                        "type": "string",
+                                        "format": "password"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Password reset result"
+                    }
+                },
+                "security": []
+            }
+        },
+        "/api/tickets/guest": {
+            "post": {
+                "tags": [
+                    "Tickets"
+                ],
+                "summary": "Create a ticket as a guest",
+                "operationId": "postOperation005",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "guest_name",
+                                    "guest_email",
+                                    "title",
+                                    "content",
+                                    "category_id",
+                                    "department_id",
+                                    "priority_id",
+                                    "status_id"
+                                ],
+                                "properties": {
+                                    "guest_name": {
+                                        "type": "string"
+                                    },
+                                    "guest_email": {
+                                        "type": "string",
+                                        "format": "email"
+                                    },
+                                    "title": {
+                                        "type": "string"
+                                    },
+                                    "content": {
+                                        "type": "string"
+                                    },
+                                    "category_id": {
+                                        "type": "integer"
+                                    },
+                                    "sub_categories": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "integer"
+                                        }
+                                    },
+                                    "department_id": {
+                                        "type": "integer"
+                                    },
+                                    "priority_id": {
+                                        "type": "integer"
+                                    },
+                                    "status_id": {
+                                        "type": "integer"
+                                    },
+                                    "location_id": {
+                                        "type": "integer"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Ticket created"
+                    },
+                    "422": {
+                        "description": "Validation error"
+                    }
+                },
+                "security": []
+            }
+        },
+        "/api/tickets": {
+            "get": {
+                "tags": [
+                    "Tickets"
+                ],
+                "summary": "Get list of tickets",
+                "description": "Returns all tickets",
+                "operationId": "0082053c3590628e674a11ec0d1466e6",
+                "responses": {
+                    "200": {
+                        "description": "Successful operation"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Tickets"
+                ],
+                "summary": "Create a ticket for the authenticated user",
+                "operationId": "postOperation006",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "title",
+                                    "content",
+                                    "category_id",
+                                    "department_id",
+                                    "priority_id",
+                                    "status_id"
+                                ],
+                                "properties": {
+                                    "title": {
+                                        "type": "string"
+                                    },
+                                    "content": {
+                                        "type": "string"
+                                    },
+                                    "category_id": {
+                                        "type": "integer"
+                                    },
+                                    "sub_categories": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "integer"
+                                        }
+                                    },
+                                    "department_id": {
+                                        "type": "integer"
+                                    },
+                                    "priority_id": {
+                                        "type": "integer"
+                                    },
+                                    "status_id": {
+                                        "type": "integer"
+                                    },
+                                    "location_id": {
+                                        "type": "integer"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Ticket created"
+                    },
+                    "422": {
+                        "description": "Validation error"
+                    }
+                }
+            }
+        },
+        "/api/tickets/{id}": {
+            "get": {
+                "tags": [
+                    "Tickets"
+                ],
+                "summary": "Get a ticket",
+                "operationId": "getOperation007",
+                "responses": {
+                    "200": {
+                        "description": "Ticket details"
+                    },
+                    "404": {
+                        "description": "Ticket not found"
+                    }
+                }
+            },
+            "put": {
+                "tags": [
+                    "Tickets"
+                ],
+                "summary": "Update ticket content or attachment",
+                "operationId": "putOperation001",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "properties": {
+                                    "content": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Ticket updated"
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "Tickets"
+                ],
+                "summary": "Delete a ticket",
+                "operationId": "deleteOperation001",
+                "responses": {
+                    "200": {
+                        "description": "Ticket deleted"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/tickets/user/{id}": {
+            "get": {
+                "tags": [
+                    "Tickets"
+                ],
+                "summary": "List tickets for a user",
+                "operationId": "getOperation008",
+                "responses": {
+                    "200": {
+                        "description": "Tickets for the user"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/tickets/department/{id}": {
+            "get": {
+                "tags": [
+                    "Tickets"
+                ],
+                "summary": "List tickets for a department",
+                "operationId": "getOperation009",
+                "responses": {
+                    "200": {
+                        "description": "Tickets for the department"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/tickets/status/{id}": {
+            "get": {
+                "tags": [
+                    "Tickets"
+                ],
+                "summary": "List tickets by status",
+                "operationId": "getOperation010",
+                "responses": {
+                    "200": {
+                        "description": "Tickets with the requested status"
+                    }
+                }
+            },
+            "put": {
+                "tags": [
+                    "Tickets"
+                ],
+                "summary": "Change a ticket's status",
+                "operationId": "putOperation002",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "status_id"
+                                ],
+                                "properties": {
+                                    "status_id": {
+                                        "type": "integer"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Status updated"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/tickets/adminname/{id}": {
+            "get": {
+                "tags": [
+                    "Tickets"
+                ],
+                "summary": "Get the assigned administrator's name",
+                "operationId": "getOperation011",
+                "responses": {
+                    "200": {
+                        "description": "Assigned administrator name"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/tickets/admin/{adminId}": {
+            "get": {
+                "tags": [
+                    "Tickets"
+                ],
+                "summary": "List tickets assigned to an administrator",
+                "operationId": "getOperation012",
+                "responses": {
+                    "200": {
+                        "description": "Assigned tickets"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "adminId",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/tickets/reassign/{id}": {
+            "put": {
+                "tags": [
+                    "Tickets"
+                ],
+                "summary": "Reassign a ticket",
+                "operationId": "putOperation003",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "assigned_admin_id"
+                                ],
+                                "properties": {
+                                    "assigned_admin_id": {
+                                        "type": "integer"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Ticket reassigned"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/ticket/all": {
+            "delete": {
+                "tags": [
+                    "Tickets"
+                ],
+                "summary": "Delete all tickets (super-admin only)",
+                "operationId": "deleteOperation002",
+                "responses": {
+                    "200": {
+                        "description": "All tickets deleted"
+                    }
+                }
+            }
+        },
+        "/api/responses": {
+            "get": {
+                "tags": [
+                    "Responses"
+                ],
+                "summary": "Get list of responses",
+                "description": "Returns all responses",
+                "operationId": "b758fb63651c6f6faf5e4a105a4fb0c6",
+                "responses": {
+                    "200": {
+                        "description": "Successful operation"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Responses"
+                ],
+                "summary": "Add a response to a ticket",
+                "operationId": "postOperation007",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "ticket_id",
+                                    "content"
+                                ],
+                                "properties": {
+                                    "ticket_id": {
+                                        "type": "integer"
+                                    },
+                                    "content": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Response created"
+                    }
+                }
+            }
+        },
+        "/api/responses/{id}": {
+            "get": {
+                "tags": [
+                    "Responses"
+                ],
+                "summary": "Get a response",
+                "operationId": "getOperation013",
+                "responses": {
+                    "200": {
+                        "description": "Response details"
+                    }
+                }
+            },
+            "put": {
+                "tags": [
+                    "Responses"
+                ],
+                "summary": "Update a response",
+                "operationId": "putOperation004",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "content"
+                                ],
+                                "properties": {
+                                    "content": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Response updated"
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "Responses"
+                ],
+                "summary": "Delete a response",
+                "operationId": "deleteOperation003",
+                "responses": {
+                    "200": {
+                        "description": "Response deleted"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/responses/ticket/{id}": {
+            "get": {
+                "tags": [
+                    "Responses"
+                ],
+                "summary": "List responses for a ticket",
+                "operationId": "getOperation014",
+                "responses": {
+                    "200": {
+                        "description": "Ticket responses"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/responses/respondername/{id}": {
+            "get": {
+                "tags": [
+                    "Responses"
+                ],
+                "summary": "Get the responder's name",
+                "operationId": "getOperation015",
+                "responses": {
+                    "200": {
+                        "description": "Responder name"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/response/all": {
+            "delete": {
+                "tags": [
+                    "Responses"
+                ],
+                "summary": "Delete all responses (super-admin only)",
+                "operationId": "deleteOperation004",
+                "responses": {
+                    "200": {
+                        "description": "All responses deleted"
+                    }
+                }
+            }
+        },
+        "/api/categories": {
+            "get": {
+                "tags": [
+                    "Categories"
+                ],
+                "summary": "List all categories",
+                "operationId": "listCategories",
+                "responses": {
+                    "200": {
+                        "description": "Categories with department, parent, creator, children, and assigned users"
+                    }
+                },
+                "security": []
+            },
+            "post": {
+                "tags": [
+                    "Categories"
+                ],
+                "summary": "Create a category",
+                "operationId": "postOperation008",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "department_id",
+                                    "category_name"
+                                ],
+                                "properties": {
+                                    "department_id": {
+                                        "type": "integer"
+                                    },
+                                    "parent_category_id": {
+                                        "type": "integer",
+                                        "nullable": true
+                                    },
+                                    "category_name": {
+                                        "type": "string"
+                                    },
+                                    "category_description": {
+                                        "type": "string"
+                                    },
+                                    "user_ids": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "integer"
+                                        }
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Category created"
+                    }
+                }
+            }
+        },
+        "/api/categories/department/{departmentId}": {
+            "get": {
+                "tags": [
+                    "Categories"
+                ],
+                "summary": "List top-level categories for a department",
+                "operationId": "getOperation016",
+                "responses": {
+                    "200": {
+                        "description": "Department categories"
+                    }
+                },
+                "security": []
+            },
+            "parameters": [
+                {
+                    "name": "departmentId",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/categories/parent/{parentId}": {
+            "get": {
+                "tags": [
+                    "Categories"
+                ],
+                "summary": "List child categories",
+                "operationId": "getOperation017",
+                "responses": {
+                    "200": {
+                        "description": "Child categories"
+                    }
+                },
+                "security": []
+            },
+            "parameters": [
+                {
+                    "name": "parentId",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/categories/parent/{parentId}/department/{departmentId}": {
+            "get": {
+                "tags": [
+                    "Categories"
+                ],
+                "summary": "List child categories for a department",
+                "operationId": "getOperation018",
+                "responses": {
+                    "200": {
+                        "description": "Matching categories"
+                    }
+                },
+                "security": []
+            },
+            "parameters": [
+                {
+                    "name": "parentId",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                },
+                {
+                    "name": "departmentId",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/categories/{id}": {
+            "get": {
+                "tags": [
+                    "Categories"
+                ],
+                "summary": "Get a category by ID",
+                "description": "Returns a single category",
+                "operationId": "afb9761981e08c44128cf95c40565842",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "description": "ID of the category to fetch",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation"
+                    }
+                },
+                "security": []
+            },
+            "put": {
+                "tags": [
+                    "Categories"
+                ],
+                "summary": "Update a category",
+                "operationId": "putOperation005",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "department_id",
+                                    "category_name"
+                                ],
+                                "properties": {
+                                    "department_id": {
+                                        "type": "integer"
+                                    },
+                                    "category_name": {
+                                        "type": "string"
+                                    },
+                                    "category_description": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Category updated"
+                    }
+                }
+            },
+            "patch": {
+                "tags": [
+                    "Categories"
+                ],
+                "summary": "Partially update a category",
+                "operationId": "patchCategory",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "department_id",
+                                    "category_name"
+                                ],
+                                "properties": {
+                                    "department_id": {
+                                        "type": "integer"
+                                    },
+                                    "category_name": {
+                                        "type": "string"
+                                    },
+                                    "category_description": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Category updated"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/departments": {
+            "get": {
+                "tags": [
+                    "Departments"
+                ],
+                "summary": "Get list of departments",
+                "description": "Returns all departments",
+                "operationId": "da8820891dd6bf08713e9d77fbe6389f",
+                "responses": {
+                    "200": {
+                        "description": "Successful operation"
+                    }
+                },
+                "security": []
+            },
+            "post": {
+                "tags": [
+                    "Departments"
+                ],
+                "summary": "Create a department",
+                "operationId": "postDepartments",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "name"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "hod_id": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "integer"
+                                        }
+                                    },
+                                    "icon": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Department created"
+                    }
+                }
+            }
+        },
+        "/api/departments/{id}": {
+            "get": {
+                "tags": [
+                    "Departments"
+                ],
+                "summary": "Get a department",
+                "operationId": "getDepartmentsById",
+                "responses": {
+                    "200": {
+                        "description": "Department details"
+                    }
+                },
+                "security": []
+            },
+            "put": {
+                "tags": [
+                    "Departments"
+                ],
+                "summary": "Update a department",
+                "operationId": "putDepartmentsById",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Department updated"
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "Departments"
+                ],
+                "summary": "Delete a department",
+                "operationId": "deleteDepartmentsById",
+                "responses": {
+                    "200": {
+                        "description": "Department deleted"
+                    }
+                }
+            },
+            "patch": {
+                "tags": [
+                    "Departments"
+                ],
+                "summary": "Partially update a department",
+                "operationId": "patchDepartmentsById",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Department updated"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/statuses": {
+            "get": {
+                "tags": [
+                    "Statuses"
+                ],
+                "summary": "Get list of statuses",
+                "description": "Returns all statuses",
+                "operationId": "e96ea40c6f497546795df9ec612e1928",
+                "responses": {
+                    "200": {
+                        "description": "Successful operation"
+                    }
+                },
+                "security": []
+            },
+            "post": {
+                "tags": [
+                    "Statuses"
+                ],
+                "summary": "Create a ticket status",
+                "operationId": "postStatuses",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "name"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Status created"
+                    }
+                }
+            }
+        },
+        "/api/statuses/{id}": {
+            "get": {
+                "tags": [
+                    "Statuses"
+                ],
+                "summary": "Get a ticket status",
+                "operationId": "getStatusesById",
+                "responses": {
+                    "200": {
+                        "description": "Status details"
+                    }
+                },
+                "security": []
+            },
+            "put": {
+                "tags": [
+                    "Statuses"
+                ],
+                "summary": "Update a ticket status",
+                "operationId": "putStatusesById",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Status updated"
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "Statuses"
+                ],
+                "summary": "Delete a ticket status",
+                "operationId": "deleteStatusesById",
+                "responses": {
+                    "200": {
+                        "description": "Status deleted"
+                    }
+                }
+            },
+            "patch": {
+                "tags": [
+                    "Statuses"
+                ],
+                "summary": "Partially update a ticket status",
+                "operationId": "patchStatusesById",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Status updated"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/priorities": {
+            "get": {
+                "tags": [
+                    "Priorities"
+                ],
+                "summary": "List ticket priorities",
+                "operationId": "getPriorities",
+                "responses": {
+                    "200": {
+                        "description": "Available priorities"
+                    }
+                },
+                "security": []
+            },
+            "post": {
+                "tags": [
+                    "Priorities"
+                ],
+                "summary": "Create a priority",
+                "operationId": "postPriorities",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "name",
+                                    "weight",
+                                    "max_response_time"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "weight": {
+                                        "type": "integer"
+                                    },
+                                    "max_response_time": {
+                                        "type": "integer"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Priority created"
+                    }
+                }
+            }
+        },
+        "/api/priorities/{id}": {
+            "get": {
+                "tags": [
+                    "Priorities"
+                ],
+                "summary": "Get a priority",
+                "operationId": "getPrioritiesById",
+                "responses": {
+                    "200": {
+                        "description": "Priority details"
+                    }
+                },
+                "security": []
+            },
+            "put": {
+                "tags": [
+                    "Priorities"
+                ],
+                "summary": "Update a priority",
+                "operationId": "putPrioritiesById",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "weight": {
+                                        "type": "integer"
+                                    },
+                                    "max_response_time": {
+                                        "type": "integer"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Priority updated"
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "Priorities"
+                ],
+                "summary": "Delete a priority",
+                "operationId": "deletePrioritiesById",
+                "responses": {
+                    "200": {
+                        "description": "Priority deleted"
+                    }
+                }
+            },
+            "patch": {
+                "tags": [
+                    "Priorities"
+                ],
+                "summary": "Partially update a priority",
+                "operationId": "patchPrioritiesById",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "weight": {
+                                        "type": "integer"
+                                    },
+                                    "max_response_time": {
+                                        "type": "integer"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Priority updated"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/locations": {
+            "get": {
+                "tags": [
+                    "Locations"
+                ],
+                "summary": "List locations",
+                "operationId": "getLocations",
+                "responses": {
+                    "200": {
+                        "description": "Locations"
+                    }
+                },
+                "security": []
+            },
+            "post": {
+                "tags": [
+                    "Locations"
+                ],
+                "summary": "Create a location",
+                "operationId": "postLocations",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "name",
+                                    "status"
+                                ],
+                                "properties": {
+                                    "parent_location_id": {
+                                        "type": "integer",
+                                        "nullable": true
+                                    },
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "description": {
+                                        "type": "string"
+                                    },
+                                    "status": {
+                                        "type": "string",
+                                        "enum": [
+                                            "active",
+                                            "inactive"
+                                        ]
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Location created"
+                    }
+                }
+            }
+        },
+        "/api/locations/parent/{parentId}": {
+            "get": {
+                "tags": [
+                    "Locations"
+                ],
+                "summary": "List child locations",
+                "operationId": "getLocationsParentByParentId",
+                "responses": {
+                    "200": {
+                        "description": "Child locations"
+                    }
+                },
+                "security": []
+            },
+            "parameters": [
+                {
+                    "name": "parentId",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/locations/trace/{id}": {
+            "get": {
+                "tags": [
+                    "Locations"
+                ],
+                "summary": "Get a location's ancestor chain",
+                "operationId": "getLocationsTraceById",
+                "responses": {
+                    "200": {
+                        "description": "Location hierarchy"
+                    }
+                },
+                "security": []
+            },
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/locations/{id}": {
+            "get": {
+                "tags": [
+                    "Locations"
+                ],
+                "summary": "Get a location",
+                "operationId": "getLocationsById",
+                "responses": {
+                    "200": {
+                        "description": "Location details"
+                    }
+                },
+                "security": []
+            },
+            "put": {
+                "tags": [
+                    "Locations"
+                ],
+                "summary": "Update a location",
+                "operationId": "putLocationsById",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "name",
+                                    "status"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "description": {
+                                        "type": "string"
+                                    },
+                                    "status": {
+                                        "type": "string",
+                                        "enum": [
+                                            "active",
+                                            "inactive"
+                                        ]
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Location updated"
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "Locations"
+                ],
+                "summary": "Delete a location",
+                "operationId": "deleteLocationsById",
+                "responses": {
+                    "200": {
+                        "description": "Location deleted"
+                    }
+                }
+            },
+            "patch": {
+                "tags": [
+                    "Locations"
+                ],
+                "summary": "Partially update a location",
+                "operationId": "patchLocationsById",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "name",
+                                    "status"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "description": {
+                                        "type": "string"
+                                    },
+                                    "status": {
+                                        "type": "string",
+                                        "enum": [
+                                            "active",
+                                            "inactive"
+                                        ]
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Location updated"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/faqs": {
+            "get": {
+                "tags": [
+                    "FAQs"
+                ],
+                "summary": "List FAQs",
+                "operationId": "getFaqs",
+                "responses": {
+                    "200": {
+                        "description": "FAQs"
+                    }
+                },
+                "security": []
+            },
+            "post": {
+                "tags": [
+                    "FAQs"
+                ],
+                "summary": "Create an FAQ (super-admin only)",
+                "operationId": "postFaqs",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "category_id",
+                                    "question",
+                                    "response"
+                                ],
+                                "properties": {
+                                    "category_id": {
+                                        "type": "integer"
+                                    },
+                                    "question": {
+                                        "type": "string"
+                                    },
+                                    "response": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "FAQ created"
+                    }
+                }
+            }
+        },
+        "/api/faqs/categories/{id}": {
+            "get": {
+                "tags": [
+                    "FAQs"
+                ],
+                "summary": "List FAQs by category",
+                "operationId": "getFaqsCategoriesById",
+                "responses": {
+                    "200": {
+                        "description": "FAQs for the category"
+                    }
+                },
+                "security": []
+            },
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/faqs/{id}": {
+            "get": {
+                "tags": [
+                    "FAQs"
+                ],
+                "summary": "Get an FAQ",
+                "operationId": "getFaqsById",
+                "responses": {
+                    "200": {
+                        "description": "FAQ details"
+                    }
+                },
+                "security": []
+            },
+            "put": {
+                "tags": [
+                    "FAQs"
+                ],
+                "summary": "Update an FAQ (super-admin only)",
+                "operationId": "putFaqsById",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "category_id",
+                                    "question",
+                                    "response"
+                                ],
+                                "properties": {
+                                    "category_id": {
+                                        "type": "integer"
+                                    },
+                                    "question": {
+                                        "type": "string"
+                                    },
+                                    "response": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "FAQ updated"
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "FAQs"
+                ],
+                "summary": "Delete an FAQ (super-admin only)",
+                "operationId": "deleteFaqsById",
+                "responses": {
+                    "200": {
+                        "description": "FAQ deleted"
+                    }
+                }
+            },
+            "patch": {
+                "tags": [
+                    "FAQs"
+                ],
+                "summary": "Partially update an FAQ (super-admin only)",
+                "operationId": "patchFaqsById",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "category_id",
+                                    "question",
+                                    "response"
+                                ],
+                                "properties": {
+                                    "category_id": {
+                                        "type": "integer"
+                                    },
+                                    "question": {
+                                        "type": "string"
+                                    },
+                                    "response": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "FAQ updated"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/users/profile": {
+            "get": {
+                "tags": [
+                    "Users"
+                ],
+                "summary": "Get the authenticated user's profile",
+                "operationId": "getUsersProfile",
+                "responses": {
+                    "200": {
+                        "description": "User profile"
+                    }
+                }
+            },
+            "put": {
+                "tags": [
+                    "Users"
+                ],
+                "summary": "Update the authenticated user's profile",
+                "operationId": "putUsersProfile",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Profile updated"
+                    }
+                }
+            }
+        },
+        "/api/users/department/{id}": {
+            "get": {
+                "tags": [
+                    "Users"
+                ],
+                "summary": "List users in a department",
+                "operationId": "getUsersDepartmentById",
+                "responses": {
+                    "200": {
+                        "description": "Department users"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/users/roles": {
+            "get": {
+                "tags": [
+                    "User roles"
+                ],
+                "summary": "List user roles",
+                "operationId": "getUsersRoles",
+                "responses": {
+                    "200": {
+                        "description": "User roles"
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "User roles"
+                ],
+                "summary": "Create a user role",
+                "operationId": "postUsersRoles",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "name",
+                                    "is_admin"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "is_admin": {
+                                        "type": "boolean"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Role created"
+                    }
+                }
+            }
+        },
+        "/api/users/roles/{id}": {
+            "get": {
+                "tags": [
+                    "User roles"
+                ],
+                "summary": "Get a user role",
+                "operationId": "getUsersRolesById",
+                "responses": {
+                    "200": {
+                        "description": "Role details"
+                    }
+                }
+            },
+            "put": {
+                "tags": [
+                    "User roles"
+                ],
+                "summary": "Update a user role",
+                "operationId": "putUsersRolesById",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "is_admin": {
+                                        "type": "boolean"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Role updated"
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "User roles"
+                ],
+                "summary": "Delete a user role",
+                "operationId": "deleteUsersRolesById",
+                "responses": {
+                    "200": {
+                        "description": "Role deleted"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/users": {
+            "get": {
+                "tags": [
+                    "Users"
+                ],
+                "summary": "List users (executive, admin, or super-admin)",
+                "operationId": "getUsers",
+                "responses": {
+                    "200": {
+                        "description": "Users"
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Users"
+                ],
+                "summary": "Create a user",
+                "operationId": "postUsers",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "name",
+                                    "email"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email"
+                                    },
+                                    "password": {
+                                        "type": "string",
+                                        "format": "password"
+                                    },
+                                    "department_id": {
+                                        "type": "integer"
+                                    },
+                                    "user_role_id": {
+                                        "type": "integer"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "User created"
+                    }
+                }
+            }
+        },
+        "/api/users/{user}": {
+            "get": {
+                "tags": [
+                    "Users"
+                ],
+                "summary": "Get a user",
+                "operationId": "getUsersByUser",
+                "responses": {
+                    "200": {
+                        "description": "User details"
+                    }
+                }
+            },
+            "put": {
+                "tags": [
+                    "Users"
+                ],
+                "summary": "Update a user",
+                "operationId": "putUsersByUser",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email"
+                                    },
+                                    "department_id": {
+                                        "type": "integer"
+                                    },
+                                    "user_role_id": {
+                                        "type": "integer"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "User updated"
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "Users"
+                ],
+                "summary": "Delete a user",
+                "operationId": "deleteUsersByUser",
+                "responses": {
+                    "201": {
+                        "description": "User deleted"
+                    }
+                }
+            },
+            "patch": {
+                "tags": [
+                    "Users"
+                ],
+                "summary": "Partially update a user",
+                "operationId": "patchUsersByUser",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email"
+                                    },
+                                    "department_id": {
+                                        "type": "integer"
+                                    },
+                                    "user_role_id": {
+                                        "type": "integer"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "User updated"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "user",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/user": {
+            "get": {
+                "tags": [
+                    "Users"
+                ],
+                "summary": "Get the authenticated user",
+                "operationId": "getUser",
+                "responses": {
+                    "200": {
+                        "description": "Authenticated user"
+                    }
+                }
+            }
+        },
+        "/api/docroom/statuses": {
+            "get": {
+                "tags": [
+                    "Document Room"
+                ],
+                "summary": "List document room statuses",
+                "operationId": "getDocroomStatuses",
+                "responses": {
+                    "200": {
+                        "description": "Document room statuses"
+                    }
+                },
+                "security": []
+            }
+        },
+        "/api/docroom/requests/guest": {
+            "post": {
+                "tags": [
+                    "Document Room"
+                ],
+                "summary": "Create a document room request as a guest",
+                "operationId": "postDocroomRequestsGuest",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "requester_name",
+                                    "requester_email",
+                                    "programme_title",
+                                    "purpose",
+                                    "job_types",
+                                    "total_pages",
+                                    "total_copies",
+                                    "paper_type",
+                                    "paper_output",
+                                    "consent"
+                                ],
+                                "properties": {
+                                    "requester_name": {
+                                        "type": "string"
+                                    },
+                                    "requester_email": {
+                                        "type": "string",
+                                        "format": "email"
+                                    },
+                                    "programme_title": {
+                                        "type": "string"
+                                    },
+                                    "department_id": {
+                                        "type": "integer"
+                                    },
+                                    "purpose": {
+                                        "type": "string",
+                                        "enum": [
+                                            "Official",
+                                            "Personal"
+                                        ]
+                                    },
+                                    "job_types": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "total_pages": {
+                                        "type": "integer",
+                                        "minimum": 1
+                                    },
+                                    "total_copies": {
+                                        "type": "integer",
+                                        "minimum": 1
+                                    },
+                                    "paper_type": {
+                                        "type": "string"
+                                    },
+                                    "paper_output": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "pickup_preference": {
+                                        "type": "string"
+                                    },
+                                    "remark": {
+                                        "type": "string"
+                                    },
+                                    "consent": {
+                                        "type": "boolean"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Request created"
+                    }
+                },
+                "security": []
+            }
+        },
+        "/api/docroom/requests": {
+            "get": {
+                "tags": [
+                    "Document Room"
+                ],
+                "summary": "List document room requests visible to the user",
+                "operationId": "getDocroomRequests",
+                "responses": {
+                    "200": {
+                        "description": "Requests"
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Document Room"
+                ],
+                "summary": "Create a document room request",
+                "operationId": "postDocroomRequests",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "requester_name",
+                                    "requester_email",
+                                    "programme_title",
+                                    "purpose",
+                                    "job_types",
+                                    "total_pages",
+                                    "total_copies",
+                                    "paper_type",
+                                    "paper_output",
+                                    "consent"
+                                ],
+                                "properties": {
+                                    "requester_name": {
+                                        "type": "string"
+                                    },
+                                    "requester_email": {
+                                        "type": "string",
+                                        "format": "email"
+                                    },
+                                    "programme_title": {
+                                        "type": "string"
+                                    },
+                                    "department_id": {
+                                        "type": "integer"
+                                    },
+                                    "purpose": {
+                                        "type": "string",
+                                        "enum": [
+                                            "Official",
+                                            "Personal"
+                                        ]
+                                    },
+                                    "job_types": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "total_pages": {
+                                        "type": "integer"
+                                    },
+                                    "total_copies": {
+                                        "type": "integer"
+                                    },
+                                    "paper_type": {
+                                        "type": "string"
+                                    },
+                                    "paper_output": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "consent": {
+                                        "type": "boolean"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Request created"
+                    }
+                }
+            }
+        },
+        "/api/docroom/requests/{uuid}": {
+            "get": {
+                "tags": [
+                    "Document Room"
+                ],
+                "summary": "Get a document room request",
+                "operationId": "getDocroomRequestsByUuid",
+                "responses": {
+                    "200": {
+                        "description": "Request details"
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "Document Room"
+                ],
+                "summary": "Delete a document room request (super-admin only)",
+                "operationId": "deleteDocroomRequestsByUuid",
+                "responses": {
+                    "200": {
+                        "description": "Request deleted"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "uuid",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                }
+            ]
+        },
+        "/api/docroom/requests/user/{id}": {
+            "get": {
+                "tags": [
+                    "Document Room"
+                ],
+                "summary": "List requests by user",
+                "operationId": "getDocroomRequestsUserById",
+                "responses": {
+                    "200": {
+                        "description": "User requests"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/docroom/requests/department/{id}": {
+            "get": {
+                "tags": [
+                    "Document Room"
+                ],
+                "summary": "List requests by department",
+                "operationId": "getDocroomRequestsDepartmentById",
+                "responses": {
+                    "200": {
+                        "description": "Department requests"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/docroom/requests/status/{uuid}": {
+            "put": {
+                "tags": [
+                    "Document Room"
+                ],
+                "summary": "Update a request status (docroom staff, admin, or super-admin)",
+                "operationId": "putDocroomRequestsStatusByUuid",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "status_id"
+                                ],
+                                "properties": {
+                                    "status_id": {
+                                        "type": "integer"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Status updated"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "uuid",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                }
+            ]
+        },
+        "/api/docroom/requests/assign/{uuid}": {
+            "put": {
+                "tags": [
+                    "Document Room"
+                ],
+                "summary": "Assign a request to staff (docroom staff, admin, or super-admin)",
+                "operationId": "putDocroomRequestsAssignByUuid",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "assigned_staff_id"
+                                ],
+                                "properties": {
+                                    "assigned_staff_id": {
+                                        "type": "integer"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Request assigned"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "uuid",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                }
+            ]
+        },
+        "/api/docroom/attachments/{id}/download": {
+            "get": {
+                "tags": [
+                    "Document Room"
+                ],
+                "summary": "Download a document room attachment",
+                "operationId": "getDocroomAttachmentsByIdDownload",
+                "responses": {
+                    "200": {
+                        "description": "Attachment file"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/policies": {
+            "get": {
+                "tags": [
+                    "Policies"
+                ],
+                "summary": "List visible policies; supports status, department_id, search, and per_page query filters",
+                "operationId": "getPolicies",
+                "responses": {
+                    "200": {
+                        "description": "Paginated policy list"
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Policies"
+                ],
+                "summary": "Create a draft policy",
+                "operationId": "postPolicies",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "title"
+                                ],
+                                "properties": {
+                                    "title": {
+                                        "type": "string"
+                                    },
+                                    "summary": {
+                                        "type": "string"
+                                    },
+                                    "content": {
+                                        "type": "string"
+                                    },
+                                    "department_id": {
+                                        "type": "integer",
+                                        "nullable": true
+                                    },
+                                    "category_id": {
+                                        "type": "integer",
+                                        "nullable": true
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Policy created"
+                    }
+                }
+            }
+        },
+        "/api/policies/due-for-review": {
+            "get": {
+                "tags": [
+                    "Policies"
+                ],
+                "summary": "List policies due for review",
+                "operationId": "getPoliciesDueForReview",
+                "responses": {
+                    "200": {
+                        "description": "Paginated policies due for review"
+                    }
+                }
+            }
+        },
+        "/api/policies/{policy}": {
+            "get": {
+                "tags": [
+                    "Policies"
+                ],
+                "summary": "Get a policy",
+                "operationId": "getPoliciesByPolicy",
+                "responses": {
+                    "200": {
+                        "description": "Policy details"
+                    }
+                }
+            },
+            "put": {
+                "tags": [
+                    "Policies"
+                ],
+                "summary": "Update a draft or revision-requested policy",
+                "operationId": "putPoliciesByPolicy",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "properties": {
+                                    "title": {
+                                        "type": "string"
+                                    },
+                                    "summary": {
+                                        "type": "string"
+                                    },
+                                    "content": {
+                                        "type": "string"
+                                    },
+                                    "department_id": {
+                                        "type": "integer"
+                                    },
+                                    "category_id": {
+                                        "type": "integer"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Policy updated"
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "Policies"
+                ],
+                "summary": "Delete an editable policy",
+                "operationId": "deletePoliciesByPolicy",
+                "responses": {
+                    "204": {
+                        "description": "Policy deleted"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "policy",
+                    "in": "path",
+                    "description": "Policy UUID",
+                    "required": true,
+                    "schema": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                }
+            ]
+        },
+        "/api/policies/{policy}/submit": {
+            "post": {
+                "tags": [
+                    "Policies"
+                ],
+                "summary": "Submit a policy for review",
+                "operationId": "postPoliciesByPolicySubmit",
+                "responses": {
+                    "200": {
+                        "description": "Policy submitted"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "policy",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                }
+            ]
+        },
+        "/api/policies/{policy}/approve": {
+            "post": {
+                "tags": [
+                    "Policies"
+                ],
+                "summary": "Approve at the current review stage",
+                "operationId": "postPoliciesByPolicyApprove",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "properties": {
+                                    "comments": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Approval recorded and policy advanced"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "policy",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                }
+            ]
+        },
+        "/api/policies/{policy}/request-revision": {
+            "post": {
+                "tags": [
+                    "Policies"
+                ],
+                "summary": "Return a policy for revision",
+                "operationId": "postPoliciesByPolicyRequestRevision",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "comments"
+                                ],
+                                "properties": {
+                                    "comments": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Revision requested"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "policy",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                }
+            ]
+        },
+        "/api/policies/{policy}/reject": {
+            "post": {
+                "tags": [
+                    "Policies"
+                ],
+                "summary": "Reject a policy under review",
+                "operationId": "postPoliciesByPolicyReject",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "comments"
+                                ],
+                                "properties": {
+                                    "comments": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Policy rejected"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "policy",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                }
+            ]
+        },
+        "/api/policies/{policy}/publish": {
+            "post": {
+                "tags": [
+                    "Policies"
+                ],
+                "summary": "Publish an approved policy",
+                "operationId": "postPoliciesByPolicyPublish",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "properties": {
+                                    "effective_date": {
+                                        "type": "string",
+                                        "format": "date"
+                                    },
+                                    "review_date": {
+                                        "type": "string",
+                                        "format": "date"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Policy published"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "policy",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                }
+            ]
+        },
+        "/api/policies/{policy}/archive": {
+            "post": {
+                "tags": [
+                    "Policies"
+                ],
+                "summary": "Archive an eligible policy",
+                "operationId": "postPoliciesByPolicyArchive",
+                "responses": {
+                    "200": {
+                        "description": "Policy archived"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "policy",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                }
+            ]
+        },
+        "/api/policies/{policy}/history": {
+            "get": {
+                "tags": [
+                    "Policies"
+                ],
+                "summary": "Get policy versions and audit history",
+                "operationId": "getPoliciesByPolicyHistory",
+                "responses": {
+                    "200": {
+                        "description": "Policy history"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "policy",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                }
+            ]
+        },
+        "/api/policies/{policy}/attachments": {
+            "post": {
+                "tags": [
+                    "Policies"
+                ],
+                "summary": "Upload a PDF or Word attachment (multipart/form-data)",
+                "operationId": "postPoliciesByPolicyAttachments",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "required": [
+                                    "file"
+                                ],
+                                "properties": {
+                                    "file": {
+                                        "type": "string",
+                                        "format": "binary"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Attachment created"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "policy",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                }
+            ]
+        },
+        "/api/policies/{policy}/attachments/{attachment}/download": {
+            "get": {
+                "tags": [
+                    "Policies"
+                ],
+                "summary": "Download a policy attachment",
+                "operationId": "getPoliciesByPolicyAttachmentsByAttachmentDownload",
+                "responses": {
+                    "200": {
+                        "description": "Attachment file"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "policy",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                {
+                    "name": "attachment",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/incidents": {
+            "get": {
+                "tags": [
+                    "Incidents"
+                ],
+                "summary": "List incidents (support, executive, admin, or super-admin)",
+                "operationId": "getIncidents",
+                "responses": {
+                    "200": {
+                        "description": "Incidents"
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Incidents"
+                ],
+                "summary": "Create an incident report",
+                "operationId": "postIncidents",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "department_id",
+                                    "incident_date",
+                                    "incident_time",
+                                    "incident_details",
+                                    "status"
+                                ],
+                                "properties": {
+                                    "department_id": {
+                                        "type": "integer"
+                                    },
+                                    "unit": {
+                                        "type": "string"
+                                    },
+                                    "location": {
+                                        "type": "string"
+                                    },
+                                    "incident_date": {
+                                        "type": "string",
+                                        "format": "date"
+                                    },
+                                    "incident_time": {
+                                        "type": "string",
+                                        "example": "09:30"
+                                    },
+                                    "incident_details": {
+                                        "type": "string"
+                                    },
+                                    "immediate_actions": {
+                                        "type": "string"
+                                    },
+                                    "outcome": {
+                                        "type": "string"
+                                    },
+                                    "recommendation": {
+                                        "type": "string"
+                                    },
+                                    "status": {
+                                        "type": "string",
+                                        "enum": [
+                                            "draft",
+                                            "submitted",
+                                            "reviewed",
+                                            "approved",
+                                            "rejected"
+                                        ]
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Incident created"
+                    }
+                }
+            }
+        },
+        "/api/incidents/{incident}": {
+            "get": {
+                "tags": [
+                    "Incidents"
+                ],
+                "summary": "Get an incident",
+                "operationId": "getIncidentsByIncident",
+                "responses": {
+                    "200": {
+                        "description": "Incident details"
+                    }
+                }
+            },
+            "put": {
+                "tags": [
+                    "Incidents"
+                ],
+                "summary": "Update an incident",
+                "operationId": "putIncidentsByIncident",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "properties": {
+                                    "incident_details": {
+                                        "type": "string"
+                                    },
+                                    "status": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Incident updated"
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "Incidents"
+                ],
+                "summary": "Delete an incident",
+                "operationId": "deleteIncidentsByIncident",
+                "responses": {
+                    "204": {
+                        "description": "Incident deleted"
+                    }
+                }
+            },
+            "patch": {
+                "tags": [
+                    "Incidents"
+                ],
+                "summary": "Partially update an incident",
+                "operationId": "patchIncidentsByIncident",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "properties": {
+                                    "incident_details": {
+                                        "type": "string"
+                                    },
+                                    "status": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Incident updated"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "incident",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/incidents/{incident}/submit": {
+            "post": {
+                "tags": [
+                    "Incidents"
+                ],
+                "summary": "Submit a draft incident",
+                "operationId": "postIncidentsByIncidentSubmit",
+                "responses": {
+                    "200": {
+                        "description": "Incident submitted"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "incident",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/incidents/{incident}/approve": {
+            "post": {
+                "tags": [
+                    "Incidents"
+                ],
+                "summary": "Approve an incident",
+                "operationId": "postIncidentsByIncidentApprove",
+                "responses": {
+                    "200": {
+                        "description": "Incident approved"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "incident",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/incidents/{incident}/reject": {
+            "post": {
+                "tags": [
+                    "Incidents"
+                ],
+                "summary": "Reject an incident",
+                "operationId": "postIncidentsByIncidentReject",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "rejection_reason"
+                                ],
+                                "properties": {
+                                    "rejection_reason": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Incident rejected"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "incident",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/incidents/generate-report": {
+            "post": {
+                "tags": [
+                    "Incidents"
+                ],
+                "summary": "Generate a CSV or PDF incident report",
+                "operationId": "postIncidentsGenerateReport",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "incident_ids",
+                                    "format"
+                                ],
+                                "properties": {
+                                    "incident_ids": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "integer"
+                                        }
+                                    },
+                                    "format": {
+                                        "type": "string",
+                                        "enum": [
+                                            "csv",
+                                            "pdf"
+                                        ]
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Report file"
+                    }
+                }
+            }
+        },
+        "/api/reports": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Get the ticket report (executive, admin, or super-admin)",
+                "operationId": "getReports",
+                "responses": {
+                    "200": {
+                        "description": "Ticket report"
+                    }
+                }
+            }
+        },
+        "/api/reports/department/{id}": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Get the ticket report for a department",
+                "operationId": "getReportsDepartmentById",
+                "responses": {
+                    "200": {
+                        "description": "Department ticket report"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/reports/admin/{id}": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Get the ticket report for a support user",
+                "operationId": "getReportsAdminById",
+                "responses": {
+                    "200": {
+                        "description": "Support-user ticket report"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/analysis/tickets": {
+            "get": {
+                "tags": [
+                    "Analysis"
+                ],
+                "summary": "Get ticket analytics (executive, admin, or super-admin)",
+                "operationId": "getAnalysisTickets",
+                "responses": {
+                    "200": {
+                        "description": "Ticket analytics"
+                    }
+                }
+            }
+        },
+        "/api/analysis/incidents": {
+            "get": {
+                "tags": [
+                    "Analysis"
+                ],
+                "summary": "Get incident analytics (executive, admin, or super-admin)",
+                "operationId": "getAnalysisIncidents",
+                "responses": {
+                    "200": {
+                        "description": "Incident analytics"
+                    }
+                }
+            }
+        },
+        "/api/auth/register": {
             "post": {
                 "tags": [
                     "Auth"
                 ],
                 "summary": "Register a new user",
                 "description": "Creates a new user and returns the user object",
-                "operationId": "8a56853624e025573120a09a4c75d468",
+                "operationId": "d764dd091cc4494ae0baf360b03319f3",
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -93,126 +3686,25 @@
                             }
                         }
                     }
-                }
-            }
-        },
-        "/api/categories/{id}": {
-            "get": {
-                "tags": [
-                    "Categories"
-                ],
-                "summary": "Get a category by ID",
-                "description": "Returns a single category",
-                "operationId": "afb9761981e08c44128cf95c40565842",
-                "parameters": [
-                    {
-                        "name": "id",
-                        "in": "path",
-                        "description": "ID of the category to fetch",
-                        "required": true,
-                        "schema": {
-                            "type": "integer"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful operation"
-                    }
-                }
-            }
-        },
-        "/api/departments": {
-            "get": {
-                "tags": [
-                    "Departments"
-                ],
-                "summary": "Get list of departments",
-                "description": "Returns all departments",
-                "operationId": "da8820891dd6bf08713e9d77fbe6389f",
-                "responses": {
-                    "200": {
-                        "description": "Successful operation"
-                    }
-                }
-            }
-        },
-        "/api/responses": {
-            "get": {
-                "tags": [
-                    "Responses"
-                ],
-                "summary": "Get list of responses",
-                "description": "Returns all responses",
-                "operationId": "b758fb63651c6f6faf5e4a105a4fb0c6",
-                "responses": {
-                    "200": {
-                        "description": "Successful operation"
-                    }
-                }
-            }
-        },
-        "/api/statuses": {
-            "get": {
-                "tags": [
-                    "Statuses"
-                ],
-                "summary": "Get list of statuses",
-                "description": "Returns all statuses",
-                "operationId": "e96ea40c6f497546795df9ec612e1928",
-                "responses": {
-                    "200": {
-                        "description": "Successful operation"
-                    }
-                }
-            }
-        },
-        "/api/tickets": {
-            "get": {
-                "tags": [
-                    "Tickets"
-                ],
-                "summary": "Get list of tickets",
-                "description": "Returns all tickets",
-                "operationId": "0082053c3590628e674a11ec0d1466e6",
-                "responses": {
-                    "200": {
-                        "description": "Successful operation"
-                    }
-                }
-            }
-        },
-        "/api/vendor-categories": {
-            "get": {
-                "tags": [
-                    "Vendor Categories"
-                ],
-                "summary": "Get list of vendor categories",
-                "description": "Returns all vendor categories",
-                "operationId": "aeff5ee23f8f50f3daabd948cec67cb1",
-                "responses": {
-                    "200": {
-                        "description": "Successful operation"
-                    }
-                }
-            }
-        },
-        "/api/vendors": {
-            "get": {
-                "tags": [
-                    "Vendors"
-                ],
-                "summary": "Get list of vendors",
-                "description": "Returns all vendors",
-                "operationId": "c40acb075c0143f113c61ea8bde7b609",
-                "responses": {
-                    "200": {
-                        "description": "Successful operation"
-                    }
-                }
+                },
+                "security": []
             }
         }
     },
+    "components": {
+        "securitySchemes": {
+            "sanctum": {
+                "type": "http",
+                "bearerFormat": "Personal Access Token",
+                "scheme": "bearer"
+            }
+        }
+    },
+    "security": [
+        {
+            "sanctum": []
+        }
+    ],
     "tags": [
         {
             "name": "Auth",
@@ -239,12 +3731,44 @@
             "description": "Tickets"
         },
         {
-            "name": "Vendor Categories",
-            "description": "Vendor Categories"
+            "name": "Priorities",
+            "description": "Priorities"
         },
         {
-            "name": "Vendors",
-            "description": "Vendors"
+            "name": "Locations",
+            "description": "Locations"
+        },
+        {
+            "name": "FAQs",
+            "description": "FAQs"
+        },
+        {
+            "name": "Users",
+            "description": "Users"
+        },
+        {
+            "name": "User roles",
+            "description": "User roles"
+        },
+        {
+            "name": "Document Room",
+            "description": "Document Room"
+        },
+        {
+            "name": "Policies",
+            "description": "Policies"
+        },
+        {
+            "name": "Incidents",
+            "description": "Incidents"
+        },
+        {
+            "name": "Reports",
+            "description": "Reports"
+        },
+        {
+            "name": "Analysis",
+            "description": "Analysis"
         }
     ]
 }

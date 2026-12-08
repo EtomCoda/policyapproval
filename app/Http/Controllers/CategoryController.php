@@ -17,36 +17,11 @@ class CategoryController extends Controller
 
     /**
      * @OA\Get(
-     *     path="/api/departments",
-     *     tags={"Departments"},
-     *     summary="Get list of departments",
-     *     description="Returns all departments",
-     *     @OA\Response(
-     *         response=200,
-     *         description="Successful operation"
-     *     )
-     * )
-     */
-
-    /**
-     * @OA\Get(
-     *     path="/api/categories",
-     *     tags={"Categories"}, 
-     *  
-     *    summary="Get list of categories",
-     *   description="Returns all categories",
-     *    @OA\Response(
-     *        response=200,
-     *      description="Successful operation"
-     *   )
-     *  )
-     */
-    /**
-     * @OA\Get(
      *     path="/api/categories/{id}",
      *     tags={"Categories"},
      *     summary="Get a category by ID",
      *     description="Returns a single category",
+     *     security={},
      *     @OA\Parameter(
      *         name="id",
      *         in="path",
