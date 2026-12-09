@@ -55,6 +55,8 @@ class PolicyWorkflow
 
     public function approve(Policy $policy, User $actor, ?string $comments = null): Policy
     {
+        $this->ensureActorIsNotOwner($policy, $actor);
+
         return DB::transaction(function () use ($policy, $actor, $comments) {
             $currentSlug = $policy->status?->slug;
 
@@ -83,12 +85,18 @@ class PolicyWorkflow
                 ['stage' => $stage]
             );
 
+            if ($stage === 'management') {
+                return $this->publishApprovedPolicy($policy, $actor, null, null);
+            }
+
             return $policy->fresh(['status', 'versions.approvals', 'owner', 'department', 'category']);
         });
     }
 
     public function requestRevision(Policy $policy, User $actor, string $comments): Policy
     {
+        $this->ensureActorIsNotOwner($policy, $actor);
+
         if (!in_array($policy->status?->slug, [
             'sponsor_review',
             'assurance_compliance_review',
@@ -114,6 +122,8 @@ class PolicyWorkflow
 
     public function reject(Policy $policy, User $actor, string $comments): Policy
     {
+        $this->ensureActorIsNotOwner($policy, $actor);
+
         if (!in_array($policy->status?->slug, [
             'sponsor_review',
             'assurance_compliance_review',
@@ -146,31 +156,41 @@ class PolicyWorkflow
         }
 
         return DB::transaction(function () use ($policy, $actor, $effectiveDate, $reviewDate) {
-            $effective = $effectiveDate ? Carbon::parse($effectiveDate) : now();
-            $review = $reviewDate ? Carbon::parse($reviewDate) : $effective->copy()->addYear();
-
-            $policy->update([
-                'effective_date' => $effective->toDateString(),
-                'review_date' => $review->toDateString(),
-            ]);
-
-            $currentVersion = $policy->versions()->latest('version_number')->first();
-            if (!$currentVersion) {
-                throw ValidationException::withMessages([
-                    'version' => 'The policy has no submitted version to publish.',
-                ]);
-            }
-
-            $currentVersion->update(['published_at' => now()]);
-
-            $this->transition($policy, 'published', $actor, 'published', [
-                'effective_date' => $effective->toDateString(),
-                'review_date' => $review->toDateString(),
-                'version_number' => $currentVersion->version_number,
-            ]);
-
-            return $policy->fresh(['status', 'versions', 'owner', 'department', 'category']);
+            return $this->publishApprovedPolicy($policy, $actor, $effectiveDate, $reviewDate);
         });
+    }
+
+    private function publishApprovedPolicy(
+        Policy $policy,
+        User $actor,
+        ?string $effectiveDate,
+        ?string $reviewDate
+    ): Policy {
+        $effective = $effectiveDate ? Carbon::parse($effectiveDate) : now();
+        $review = $reviewDate ? Carbon::parse($reviewDate) : $effective->copy()->addYear();
+
+        $policy->update([
+            'effective_date' => $effective->toDateString(),
+            'review_date' => $review->toDateString(),
+        ]);
+
+        $currentVersion = $policy->versions()->latest('version_number')->first();
+        if (!$currentVersion) {
+            throw ValidationException::withMessages([
+                'version' => 'The policy has no submitted version to publish.',
+            ]);
+        }
+
+        $publishedAt = now();
+        $currentVersion->update(['published_at' => $publishedAt]);
+
+        $this->transition($policy, 'published', $actor, 'published', [
+            'effective_date' => $effective->toDateString(),
+            'review_date' => $review->toDateString(),
+            'version_number' => $currentVersion->version_number,
+        ]);
+
+        return $policy->fresh(['status', 'versions.approvals', 'owner', 'department', 'category']);
     }
 
     public function archive(Policy $policy, User $actor): Policy
@@ -212,6 +232,15 @@ class PolicyWorkflow
             'comments' => $comments,
             'decided_at' => now(),
         ]);
+    }
+
+    private function ensureActorIsNotOwner(Policy $policy, User $actor): void
+    {
+        if ((int) $policy->owner_id === (int) $actor->id) {
+            throw ValidationException::withMessages([
+                'approver_id' => 'Policy owners cannot make review decisions on their own policies.',
+            ]);
+        }
     }
 
     private function transition(

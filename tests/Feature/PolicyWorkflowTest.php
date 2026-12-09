@@ -102,7 +102,7 @@ class PolicyWorkflowTest extends TestCase
             'comments' => 'Management approval complete.',
         ])
             ->assertOk()
-            ->assertJsonPath('status.slug', 'approved');
+            ->assertJsonPath('status.slug', 'published');
 
         $this->assertDatabaseHas('policy_approvals', [
             'stage' => 'sponsor',
@@ -115,7 +115,25 @@ class PolicyWorkflowTest extends TestCase
         $this->assertDatabaseHas('policy_approvals', [
             'stage' => 'management',
             'decision' => 'approved',
+            'approver_id' => $executive->id,
         ]);
+        $this->assertDatabaseHas('policy_audit_events', [
+            'policy_id' => $policyId,
+            'event' => 'approved',
+            'actor_id' => $executive->id,
+            'from_status' => 'management_review',
+            'to_status' => 'approved',
+        ]);
+        $this->assertDatabaseHas('policy_audit_events', [
+            'policy_id' => $policyId,
+            'event' => 'published',
+            'actor_id' => $executive->id,
+            'from_status' => 'approved',
+            'to_status' => 'published',
+        ]);
+        $this->assertNotNull(
+            PolicyVersion::where('policy_id', $policyId)->value('published_at')
+        );
     }
 
     public function test_resubmission_creates_a_new_snapshot_without_changing_the_previous_version(): void
@@ -177,6 +195,41 @@ class PolicyWorkflowTest extends TestCase
         $this->putJson("/api/policies/{$uuid}", [
             'policy_code' => 'OWNER-CHANGED-CODE',
         ])->assertUnprocessable();
+    }
+
+    public function test_policy_owner_cannot_make_review_decisions_even_with_an_approver_role(): void
+    {
+        $reviewerRole = UserRole::create(['name' => 'support1', 'is_admin' => false]);
+        $owner = User::factory()->create(['user_role_id' => $reviewerRole->id]);
+        $this->seedPolicyStatuses();
+
+        Sanctum::actingAs($owner);
+
+        $createResponse = $this->postJson('/api/policies', [
+            'title' => 'Owner Review Separation Policy',
+            'content' => 'Policy content.',
+        ])->assertCreated();
+
+        $uuid = $createResponse->json('uuid');
+
+        $this->postJson("/api/policies/{$uuid}/submit")->assertOk();
+
+        $this->postJson("/api/policies/{$uuid}/approve")
+            ->assertForbidden();
+
+        $this->postJson("/api/policies/{$uuid}/request-revision", [
+            'comments' => 'Owner cannot review this policy.',
+        ])->assertForbidden();
+
+        $this->postJson("/api/policies/{$uuid}/reject", [
+            'comments' => 'Owner cannot review this policy.',
+        ])->assertForbidden();
+
+        $this->assertDatabaseCount('policy_approvals', 0);
+        $this->assertDatabaseHas('policies', [
+            'uuid' => $uuid,
+            'status_id' => \App\Models\PolicyStatus::where('slug', 'sponsor_review')->value('id'),
+        ]);
     }
 
     private function seedPolicyStatuses(): void

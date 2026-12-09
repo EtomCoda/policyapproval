@@ -18,7 +18,7 @@ class PolicyPolicy
             return true;
         }
 
-        if ($policy->owner_id === $user->id) {
+        if ((int) $policy->owner_id === (int) $user->id) {
             return true;
         }
 
@@ -44,6 +44,10 @@ class PolicyPolicy
 
     public function approve(User $user, Policy $policy): bool
     {
+        if ($policy->owner_id === $user->id) {
+            return false;
+        }
+
         $role = $user->userRole?->name;
 
         if ($policy->status?->slug === 'sponsor_review') {

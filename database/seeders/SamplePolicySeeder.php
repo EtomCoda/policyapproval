@@ -15,7 +15,26 @@ class SamplePolicySeeder extends Seeder
 {
     public function run(): void
     {
-        $owner = User::where('email', 'etomdanielex@gmail.com')->firstOrFail();
+        $owner = User::where('email', 'etomdanielex@gmail.com')->first();
+        if (!$owner) {
+            $existingOwnerId = Policy::withTrashed()
+                ->where('policy_code', 'DEMO-POL-001')
+                ->value('owner_id');
+            $owner = $existingOwnerId ? User::find($existingOwnerId) : null;
+        }
+        if (!$owner) {
+            throw new \RuntimeException('Seed the policy demo owner or an existing demo policy before sample policies.');
+        }
+
+        $sponsor = User::whereHas('userRole', fn ($query) =>
+            $query->whereIn('name', ['support1', 'support2'])
+        )->firstOrFail();
+        $complianceReviewer = User::whereHas('userRole', fn ($query) =>
+            $query->where('name', 'compliance')
+        )->firstOrFail();
+        $executive = User::whereHas('userRole', fn ($query) =>
+            $query->whereIn('name', ['executive', 'admin', 'super-admin'])
+        )->firstOrFail();
         $departmentId = Department::query()->value('id');
 
         if (!$departmentId) {
@@ -88,6 +107,12 @@ class SamplePolicySeeder extends Seeder
                 'assurance_compliance_review',
                 'published',
             ], true);
+            $publishedAt = $sample['status_slug'] === 'published'
+                ? now()->subMonths(2)
+                : null;
+            $submittedAt = $publishedAt
+                ? $publishedAt->copy()->subDays(3)
+                : now()->subDays(7);
             $version = $isSubmitted
                 ? $policy->versions()->updateOrCreate(
                     ['version_number' => 1],
@@ -96,23 +121,25 @@ class SamplePolicySeeder extends Seeder
                         'content' => $sample['content'],
                         'change_summary' => 'Sample seed policy',
                         'submitted_by' => $owner->id,
-                        'submitted_at' => now()->subDays(7),
-                        'published_at' => $sample['status_slug'] === 'published'
-                            ? now()->subMonths(2)
-                            : null,
+                        'submitted_at' => $submittedAt,
+                        'published_at' => $publishedAt,
                     ]
                 )
                 : null;
 
             if ($sample['status_slug'] === 'published') {
-                foreach (['sponsor', 'assurance_compliance', 'management'] as $stage) {
+                foreach ([
+                    'sponsor' => [$sponsor, $submittedAt->copy()->addDay()],
+                    'assurance_compliance' => [$complianceReviewer, $submittedAt->copy()->addDays(2)],
+                    'management' => [$executive, $submittedAt->copy()->addDays(3)],
+                ] as $stage => [$approver, $decidedAt]) {
                     PolicyApproval::updateOrCreate(
                         ['policy_version_id' => $version->id, 'stage' => $stage],
                         [
-                            'approver_id' => $owner->id,
+                            'approver_id' => $approver->id,
                             'decision' => 'approved',
                             'comments' => 'Sample approval for development.',
-                            'decided_at' => now()->subMonths(2),
+                            'decided_at' => $decidedAt,
                         ]
                     );
                 }
@@ -122,7 +149,7 @@ class SamplePolicySeeder extends Seeder
                 PolicyApproval::updateOrCreate(
                     ['policy_version_id' => $version->id, 'stage' => 'sponsor'],
                     [
-                        'approver_id' => $owner->id,
+                        'approver_id' => $sponsor->id,
                         'decision' => 'approved',
                         'comments' => 'Sample sponsor approval for development.',
                         'decided_at' => now()->subDays(3),
@@ -130,32 +157,58 @@ class SamplePolicySeeder extends Seeder
                 );
             }
 
-            $this->recordEvent($policy, $owner->id, 'created', null, 'draft');
+            $createdAt = $submittedAt->copy()->subDay();
+            $this->recordEvent($policy, $owner->id, 'created', null, 'draft', $createdAt);
 
             if ($isSubmitted) {
-                $this->recordEvent($policy, $owner->id, 'submitted', 'draft', 'sponsor_review');
+                $this->recordEvent(
+                    $policy,
+                    $owner->id,
+                    'submitted',
+                    'draft',
+                    'sponsor_review',
+                    $submittedAt
+                );
             }
 
             if (in_array($sample['status_slug'], ['assurance_compliance_review', 'published'], true)) {
                 $this->recordEvent(
                     $policy,
-                    $owner->id,
+                    $sponsor->id,
                     'approved',
                     'sponsor_review',
-                    'assurance_compliance_review'
+                    'assurance_compliance_review',
+                    $sample['status_slug'] === 'published'
+                        ? $submittedAt->copy()->addDay()
+                        : now()->subDays(3)
                 );
             }
 
             if ($sample['status_slug'] === 'published') {
                 $this->recordEvent(
                     $policy,
-                    $owner->id,
+                    $complianceReviewer->id,
                     'approved',
                     'assurance_compliance_review',
-                    'management_review'
+                    'management_review',
+                    $submittedAt->copy()->addDays(2)
                 );
-                $this->recordEvent($policy, $owner->id, 'approved', 'management_review', 'approved');
-                $this->recordEvent($policy, $owner->id, 'published', 'approved', 'published');
+                $this->recordEvent(
+                    $policy,
+                    $executive->id,
+                    'approved',
+                    'management_review',
+                    'approved',
+                    $submittedAt->copy()->addDays(3)
+                );
+                $this->recordEvent(
+                    $policy,
+                    $executive->id,
+                    'published',
+                    'approved',
+                    'published',
+                    $publishedAt
+                );
             }
         }
     }
@@ -165,19 +218,22 @@ class SamplePolicySeeder extends Seeder
         int $actorId,
         string $event,
         ?string $fromStatus,
-        string $toStatus
+        string $toStatus,
+        \Illuminate\Support\Carbon $occurredAt
     ): void {
-        PolicyAuditEvent::firstOrCreate(
+        $auditEvent = PolicyAuditEvent::firstOrNew(
             [
                 'policy_id' => $policy->id,
                 'event' => $event,
                 'to_status' => $toStatus,
-            ],
-            [
-                'actor_id' => $actorId,
-                'from_status' => $fromStatus,
-                'metadata' => ['seeded' => true],
             ]
         );
+        $auditEvent->fill([
+            'actor_id' => $actorId,
+            'from_status' => $fromStatus,
+            'metadata' => ['seeded' => true],
+        ]);
+        $auditEvent->created_at = $occurredAt;
+        $auditEvent->save();
     }
 }

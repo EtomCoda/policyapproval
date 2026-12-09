@@ -2906,7 +2906,7 @@
                 "tags": [
                     "Policies"
                 ],
-                "summary": "Approve at the current review stage",
+                "summary": "Approve at the current review stage; management approval publishes the policy",
                 "operationId": "postPoliciesByPolicyApprove",
                 "requestBody": {
                     "content": {
@@ -2924,7 +2924,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "Approval recorded and policy advanced"
+                        "description": "Approval recorded; policy advances or is published after management approval"
                     }
                 }
             },
@@ -3031,7 +3031,7 @@
                 "tags": [
                     "Policies"
                 ],
-                "summary": "Publish an approved policy",
+                "summary": "Publish an already-approved policy (management approval publishes automatically)",
                 "operationId": "postPoliciesByPolicyPublish",
                 "requestBody": {
                     "content": {
