@@ -16,6 +16,7 @@ class PolicyVersion extends Model
         'content',
         'change_summary',
         'submitted_by',
+        'sponsor_id',
         'submitted_at',
         'published_at',
     ];
@@ -33,6 +34,11 @@ class PolicyVersion extends Model
     public function submitter()
     {
         return $this->belongsTo(User::class, 'submitted_by');
+    }
+
+    public function sponsor()
+    {
+        return $this->belongsTo(User::class, 'sponsor_id');
     }
 
     public function approvals()

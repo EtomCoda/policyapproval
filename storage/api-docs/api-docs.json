@@ -2800,6 +2800,20 @@
                 }
             }
         },
+        "/api/policies/eligible-sponsors": {
+            "get": {
+                "tags": [
+                    "Policies"
+                ],
+                "summary": "List users eligible to be assigned as policy sponsors",
+                "operationId": "getPoliciesEligibleSponsors",
+                "responses": {
+                    "200": {
+                        "description": "Eligible policy sponsors"
+                    }
+                }
+            }
+        },
         "/api/policies/{policy}": {
             "get": {
                 "tags": [
@@ -2881,11 +2895,30 @@
                 "tags": [
                     "Policies"
                 ],
-                "summary": "Submit a policy for review",
+                "summary": "Submit a policy and assign an eligible sponsor",
                 "operationId": "postPoliciesByPolicySubmit",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "sponsor_id"
+                                ],
+                                "properties": {
+                                    "sponsor_id": {
+                                        "description": "User ID from the Eligible Sponsors policy group",
+                                        "type": "integer"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
                 "responses": {
                     "200": {
-                        "description": "Policy submitted"
+                        "description": "Policy submitted to its assigned sponsor"
                     }
                 }
             },

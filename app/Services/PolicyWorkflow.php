@@ -16,9 +16,12 @@ class PolicyWorkflow
 {
     private const MANAGEMENT_APPROVAL_QUORUM = 3;
 
-    public function submit(Policy $policy, User $actor): Policy
+    public function submit(Policy $policy, User $actor, User $sponsor): Policy
     {
-        return DB::transaction(function () use ($policy, $actor) {
+        $this->ensureActorIsNotOwner($policy, $sponsor);
+        $this->ensureActorIsPolicyReviewer($sponsor, 'eligible-sponsors');
+
+        return DB::transaction(function () use ($policy, $actor, $sponsor) {
             $policy = Policy::query()
                 ->lockForUpdate()
                 ->findOrFail($policy->id);
@@ -37,6 +40,7 @@ class PolicyWorkflow
                 'title' => $policy->title,
                 'content' => $policy->content,
                 'submitted_by' => $actor->id,
+                'sponsor_id' => $sponsor->id,
                 'submitted_at' => now(),
                 'change_summary' => $versionNumber === 1
                     ? 'Initial submission'
@@ -51,7 +55,7 @@ class PolicyWorkflow
                 ['version_number' => $versionNumber]
             );
 
-            return $policy->fresh(['status', 'versions', 'owner', 'department', 'category']);
+            return $policy->fresh(['status', 'versions.sponsor', 'owner', 'department', 'category']);
         });
     }
 
@@ -81,7 +85,9 @@ class PolicyWorkflow
                 ]);
             }
 
-            if ($stage === 'assurance_compliance') {
+            if ($stage === 'sponsor') {
+                $this->ensureActorCanReviewCurrentStage($policy, $actor);
+            } elseif ($stage === 'assurance_compliance') {
                 $this->ensureActorIsPolicyReviewer($actor, 'assurance');
             } elseif ($stage === 'management') {
                 $this->ensureActorIsPolicyReviewer($actor, 'management');
@@ -288,7 +294,14 @@ class PolicyWorkflow
 
     private function ensureActorCanReviewCurrentStage(Policy $policy, User $actor): void
     {
-        if ($policy->status?->slug === 'assurance_compliance_review') {
+        if ($policy->status?->slug === 'sponsor_review') {
+            $version = $policy->versions()->latest('version_number')->first();
+            if (!$version || (int) $version->sponsor_id !== (int) $actor->id) {
+                throw ValidationException::withMessages([
+                    'approver_id' => 'Only the sponsor assigned to this policy version may review it.',
+                ]);
+            }
+        } elseif ($policy->status?->slug === 'assurance_compliance_review') {
             $this->ensureActorIsPolicyReviewer($actor, 'assurance');
         } elseif ($policy->status?->slug === 'management_review') {
             $this->ensureActorIsPolicyReviewer($actor, 'management');

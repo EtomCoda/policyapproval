@@ -27,9 +27,11 @@ class SamplePolicySeeder extends Seeder
             throw new \RuntimeException('Seed the policy demo owner or an existing demo policy before sample policies.');
         }
 
-        $sponsor = User::whereHas('userRole', fn ($query) =>
-            $query->whereIn('name', ['support1', 'support2'])
-        )->firstOrFail();
+        $sponsor = PolicyReviewerGroup::where('slug', 'eligible-sponsors')
+            ->firstOrFail()
+            ->members()
+            ->orderBy('users.id')
+            ->firstOrFail();
         $assuranceReviewers = PolicyReviewerGroup::where('slug', 'assurance')
             ->firstOrFail()
             ->members()
@@ -111,6 +113,10 @@ class SamplePolicySeeder extends Seeder
                 $policy->restore();
             }
 
+            PolicyAuditEvent::where('policy_id', $policy->id)
+                ->whereJsonContains('metadata->seeded', true)
+                ->delete();
+
             $isSubmitted = in_array($sample['status_slug'], [
                 'sponsor_review',
                 'assurance_compliance_review',
@@ -130,6 +136,7 @@ class SamplePolicySeeder extends Seeder
                         'content' => $sample['content'],
                         'change_summary' => 'Sample seed policy',
                         'submitted_by' => $owner->id,
+                        'sponsor_id' => $sponsor->id,
                         'submitted_at' => $submittedAt,
                         'published_at' => $publishedAt,
                     ]

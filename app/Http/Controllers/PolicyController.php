@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Policy;
 use App\Models\PolicyAttachment;
+use App\Models\PolicyReviewerGroup;
 use App\Models\PolicyStatus;
+use App\Models\User;
 use App\Services\PolicyWorkflow;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -46,6 +48,14 @@ class PolicyController extends Controller
                         $statusQuery->whereIn('slug', $reviewStages)
                     );
                 }
+
+                $builder->orWhere(function ($sponsorQuery) use ($user) {
+                    $sponsorQuery->whereHas('status', fn ($statusQuery) =>
+                        $statusQuery->where('slug', 'sponsor_review')
+                    )->whereHas('currentVersion', fn ($versionQuery) =>
+                        $versionQuery->where('sponsor_id', $user->id)
+                    );
+                });
             });
         }
 
@@ -123,6 +133,7 @@ class PolicyController extends Controller
                 'owner',
                 'department',
                 'category',
+                'versions.sponsor',
                 'versions.approvals.approver',
                 'attachments',
                 'auditEvents.actor',
@@ -183,6 +194,20 @@ class PolicyController extends Controller
         return response()->json($query->paginate($request->integer('per_page', 15)));
     }
 
+    public function eligibleSponsors(Request $request)
+    {
+        $this->authorize('viewAny', Policy::class);
+
+        $sponsors = PolicyReviewerGroup::where('slug', 'eligible-sponsors')
+            ->firstOrFail()
+            ->members()
+            ->select('users.id', 'users.name', 'users.email')
+            ->orderBy('users.name')
+            ->get();
+
+        return response()->json($sponsors);
+    }
+
     public function destroy(Policy $policy)
     {
         $this->authorize('delete', $policy);
@@ -194,7 +219,13 @@ class PolicyController extends Controller
     public function submit(Request $request, Policy $policy)
     {
         $this->authorize('submit', $policy);
-        return response()->json($this->workflow->submit($policy, $request->user()));
+
+        $validated = $request->validate([
+            'sponsor_id' => 'required|integer|exists:users,id',
+        ]);
+        $sponsor = User::findOrFail($validated['sponsor_id']);
+
+        return response()->json($this->workflow->submit($policy, $request->user(), $sponsor));
     }
 
     public function approve(Request $request, Policy $policy)
@@ -264,7 +295,7 @@ class PolicyController extends Controller
         $this->authorize('view', $policy);
 
         return response()->json([
-            'versions' => $policy->versions()->with(['submitter', 'approvals.approver'])->get(),
+            'versions' => $policy->versions()->with(['submitter', 'sponsor', 'approvals.approver'])->get(),
             'audit_events' => $policy->auditEvents()->with('actor')->get(),
         ]);
     }

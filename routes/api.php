@@ -85,6 +85,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::get('/policies', [PolicyController::class, 'index']);
     Route::post('/policies', [PolicyController::class, 'store']);
     Route::get('/policies/due-for-review', [PolicyController::class, 'dueForReview']);
+    Route::get('/policies/eligible-sponsors', [PolicyController::class, 'eligibleSponsors']);
     Route::get('/policies/{policy}', [PolicyController::class, 'show']);
     Route::put('/policies/{policy}', [PolicyController::class, 'update']);
     Route::delete('/policies/{policy}', [PolicyController::class, 'destroy']);

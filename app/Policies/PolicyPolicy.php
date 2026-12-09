@@ -27,6 +27,7 @@ class PolicyPolicy
         }
 
         return match ($policy->status?->slug) {
+            'sponsor_review' => $this->isAssignedSponsor($user, $policy),
             'assurance_compliance_review' => $this->isPolicyReviewer($user, 'assurance'),
             'management_review' => $this->isPolicyReviewer($user, 'management'),
             default => false,
@@ -56,10 +57,8 @@ class PolicyPolicy
             return false;
         }
 
-        $role = $user->userRole?->name;
-
         if ($policy->status?->slug === 'sponsor_review') {
-            return in_array($role, ['support1', 'support2', 'executive', 'admin', 'super-admin'], true);
+            return $this->isAssignedSponsor($user, $policy);
         }
 
         if ($policy->status?->slug === 'assurance_compliance_review') {
@@ -112,5 +111,14 @@ class PolicyPolicy
         }
 
         return $user->policyReviewerGroups()->where('slug', $groupSlug)->exists();
+    }
+
+    private function isAssignedSponsor(User $user, Policy $policy): bool
+    {
+        $version = $policy->relationLoaded('currentVersion')
+            ? $policy->getRelation('currentVersion')
+            : $policy->currentVersion;
+
+        return $version !== null && (int) $version->sponsor_id === (int) $user->id;
     }
 }

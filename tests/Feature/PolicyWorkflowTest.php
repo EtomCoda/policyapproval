@@ -30,6 +30,7 @@ class PolicyWorkflowTest extends TestCase
 
         $owner = User::factory()->create(['user_role_id' => $ownerRole->id]);
         $reviewer = User::factory()->create(['user_role_id' => $reviewerRole->id]);
+        $unassignedSponsor = User::factory()->create(['user_role_id' => $ownerRole->id]);
         $complianceReviewer = User::factory()->create(['user_role_id' => $ownerRole->id]);
         $executive = User::factory()->create(['user_role_id' => $executiveRole->id]);
         $boardMemberTwo = User::factory()->create(['user_role_id' => $ownerRole->id]);
@@ -39,10 +40,15 @@ class PolicyWorkflowTest extends TestCase
             'name' => 'Assurance Reviewers',
             'slug' => 'assurance',
         ]);
+        $sponsorGroup = PolicyReviewerGroup::create([
+            'name' => 'Eligible Sponsors',
+            'slug' => 'eligible-sponsors',
+        ]);
         $managementGroup = PolicyReviewerGroup::create([
             'name' => 'Management Board',
             'slug' => 'management',
         ]);
+        $sponsorGroup->members()->attach([$reviewer->id, $unassignedSponsor->id]);
         $assuranceGroup->members()->attach($complianceReviewer);
         $managementGroup->members()->attach([
             $executive->id,
@@ -82,16 +88,28 @@ class PolicyWorkflowTest extends TestCase
         );
         $this->assertDatabaseCount('policy_versions', 0);
 
-        $this->postJson("/api/policies/{$uuid}/submit")
+        $this->postJson("/api/policies/{$uuid}/submit", [
+            'sponsor_id' => $unassignedSponsor->id,
+        ])->assertUnprocessable();
+        $this->assertDatabaseCount('policy_versions', 0);
+
+        $this->postJson("/api/policies/{$uuid}/submit", [
+            'sponsor_id' => $reviewer->id,
+        ])
             ->assertOk()
             ->assertJsonPath('status.slug', 'sponsor_review');
 
         $this->assertDatabaseHas('policy_versions', [
             'policy_id' => $policyId,
             'version_number' => 1,
+            'sponsor_id' => $reviewer->id,
             'title' => 'Data Retention Policy',
             'content' => 'The policy content.',
         ]);
+
+        Sanctum::actingAs($unassignedSponsor);
+        $this->postJson("/api/policies/{$uuid}/approve")
+            ->assertForbidden();
 
         Sanctum::actingAs($reviewer);
 
@@ -180,9 +198,18 @@ class PolicyWorkflowTest extends TestCase
         $sponsorRole = UserRole::create(['name' => 'support1', 'is_admin' => false]);
         $owner = User::factory()->create(['user_role_id' => $ownerRole->id]);
         $sponsor = User::factory()->create(['user_role_id' => $sponsorRole->id]);
+        $sponsorGroup = PolicyReviewerGroup::create([
+            'name' => 'Eligible Sponsors',
+            'slug' => 'eligible-sponsors',
+        ]);
+        $sponsorGroup->members()->attach($sponsor);
         $this->seedPolicyStatuses();
 
         Sanctum::actingAs($owner);
+
+        $this->getJson('/api/policies/eligible-sponsors')
+            ->assertOk()
+            ->assertJsonFragment(['id' => $sponsor->id, 'email' => $sponsor->email]);
 
         $createResponse = $this->postJson('/api/policies', [
             'title' => 'Original policy title',
@@ -192,7 +219,9 @@ class PolicyWorkflowTest extends TestCase
         $uuid = $createResponse->json('uuid');
         $policyId = $createResponse->json('id');
 
-        $this->postJson("/api/policies/{$uuid}/submit")->assertOk();
+        $this->postJson("/api/policies/{$uuid}/submit", [
+            'sponsor_id' => $sponsor->id,
+        ])->assertOk();
         $firstVersion = PolicyVersion::where('policy_id', $policyId)
             ->where('version_number', 1)
             ->firstOrFail();
@@ -214,7 +243,9 @@ class PolicyWorkflowTest extends TestCase
             'content' => 'Original submitted content.',
         ]);
 
-        $this->postJson("/api/policies/{$uuid}/submit")->assertOk();
+        $this->postJson("/api/policies/{$uuid}/submit", [
+            'sponsor_id' => $sponsor->id,
+        ])->assertOk();
 
         $this->assertDatabaseHas('policy_versions', [
             'policy_id' => $policyId,
@@ -239,6 +270,12 @@ class PolicyWorkflowTest extends TestCase
     {
         $reviewerRole = UserRole::create(['name' => 'support1', 'is_admin' => false]);
         $owner = User::factory()->create(['user_role_id' => $reviewerRole->id]);
+        $eligibleSponsor = User::factory()->create(['user_role_id' => $reviewerRole->id]);
+        $sponsorGroup = PolicyReviewerGroup::create([
+            'name' => 'Eligible Sponsors',
+            'slug' => 'eligible-sponsors',
+        ]);
+        $sponsorGroup->members()->attach($eligibleSponsor);
         $this->seedPolicyStatuses();
 
         Sanctum::actingAs($owner);
@@ -250,7 +287,9 @@ class PolicyWorkflowTest extends TestCase
 
         $uuid = $createResponse->json('uuid');
 
-        $this->postJson("/api/policies/{$uuid}/submit")->assertOk();
+        $this->postJson("/api/policies/{$uuid}/submit", [
+            'sponsor_id' => $eligibleSponsor->id,
+        ])->assertOk();
 
         $this->postJson("/api/policies/{$uuid}/approve")
             ->assertForbidden();
