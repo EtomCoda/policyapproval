@@ -14,6 +14,8 @@ class UserSeeder extends Seeder
     public function run(): void
     {
         $departmentId = Department::query()->value('id');
+        $demoPassword = config('app.policy_demo_password');
+        $hasDemoPassword = is_string($demoPassword) && $demoPassword !== '';
 
         $users = [
             [
@@ -90,15 +92,21 @@ class UserSeeder extends Seeder
                 throw new \RuntimeException("The '{$attributes['role']}' user role must be seeded before users.");
             }
 
-            User::firstOrCreate(
+            $user = User::firstOrCreate(
                 ['email' => $attributes['email']],
                 [
                     'name' => $attributes['name'],
-                    'password' => Hash::make(Str::random(40)),
+                    'password' => $hasDemoPassword
+                        ? Hash::make($demoPassword)
+                        : Hash::make(Str::random(40)),
                     'user_role_id' => $roleId,
                     'department_id' => $departmentId,
                 ]
             );
+
+            if ($hasDemoPassword && ! $user->wasRecentlyCreated) {
+                $user->forceFill(['password' => Hash::make($demoPassword)])->save();
+            }
         }
     }
 }

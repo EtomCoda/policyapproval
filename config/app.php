@@ -58,6 +58,8 @@ return [
 
     'frontend_url' => env('FRONTEND_URL', 'http://localhost:3000'),
 
+    'policy_demo_password' => env('POLICY_DEMO_PASSWORD'),
+
     'asset_url' => env('ASSET_URL'),
 
     /*

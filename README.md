@@ -49,6 +49,12 @@ This repository contains the backend application for the LBS Tickets system. It 
 
 Refer to the [API Documentation](docs/api.md) for detailed information about available endpoints.
 
+## Policy lifecycle Postman collection
+
+Import `postman/Policy Lifecycle.postman_collection.json` into Postman. Set `POLICY_DEMO_PASSWORD` in a local development `.env` file, then run `php artisan db:seed` to set the seeded policy demo accounts to that password. The collection's `policyDemoPassword` variable must match. These demo logins use `@example.test` addresses.
+
+The collection creates a policy, submits it, exercises a revision and resubmission, obtains sponsor and assurance approval, records three management approvals (the third automatically publishes), then archives it. Run the login request matching the stage to switch the collection's `accessToken`; the lifecycle requests also log in as each required user in sequence.
+
 ## Contributing
 
 Contributions are welcome! Please follow the [contribution guidelines](CONTRIBUTING.md).
