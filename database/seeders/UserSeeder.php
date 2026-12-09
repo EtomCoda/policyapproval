@@ -34,12 +34,42 @@ class UserSeeder extends Seeder
             [
                 'name' => 'Policy Demo Compliance Reviewer',
                 'email' => 'policy-demo-compliance@example.test',
-                'role' => 'compliance',
+                'role' => 'user',
             ],
             [
                 'name' => 'Policy Demo Executive',
                 'email' => 'policy-demo-executive@example.test',
                 'role' => 'executive',
+            ],
+            [
+                'name' => 'Policy Demo Board Member 2',
+                'email' => 'policy-demo-board-2@example.test',
+                'role' => 'user',
+            ],
+            [
+                'name' => 'Policy Demo Board Member 3',
+                'email' => 'policy-demo-board-3@example.test',
+                'role' => 'user',
+            ],
+            [
+                'name' => 'Policy Demo Board Member 4',
+                'email' => 'policy-demo-board-4@example.test',
+                'role' => 'user',
+            ],
+            [
+                'name' => 'Policy Demo Board Member 5',
+                'email' => 'policy-demo-board-5@example.test',
+                'role' => 'user',
+            ],
+            [
+                'name' => 'Policy Demo Assurance Reviewer 2',
+                'email' => 'policy-demo-assurance-2@example.test',
+                'role' => 'user',
+            ],
+            [
+                'name' => 'Policy Demo Assurance Reviewer 3',
+                'email' => 'policy-demo-assurance-3@example.test',
+                'role' => 'user',
             ],
         ];
 

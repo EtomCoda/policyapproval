@@ -2906,7 +2906,7 @@
                 "tags": [
                     "Policies"
                 ],
-                "summary": "Approve at the current review stage; management approval publishes the policy",
+                "summary": "Approve at the current review stage; the third distinct management-board approval publishes the policy",
                 "operationId": "postPoliciesByPolicyApprove",
                 "requestBody": {
                     "content": {
@@ -2924,7 +2924,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "Approval recorded; policy advances or is published after management approval"
+                        "description": "Approval recorded; policy advances or is published when management quorum is reached"
                     }
                 }
             },

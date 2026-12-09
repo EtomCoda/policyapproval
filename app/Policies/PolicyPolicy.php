@@ -22,7 +22,15 @@ class PolicyPolicy
             return true;
         }
 
-        return $policy->department_id === $user->department_id;
+        if ($policy->department_id === $user->department_id) {
+            return true;
+        }
+
+        return match ($policy->status?->slug) {
+            'assurance_compliance_review' => $this->isPolicyReviewer($user, 'assurance'),
+            'management_review' => $this->isPolicyReviewer($user, 'management'),
+            default => false,
+        };
     }
 
     public function create(User $user): bool
@@ -55,11 +63,11 @@ class PolicyPolicy
         }
 
         if ($policy->status?->slug === 'assurance_compliance_review') {
-            return in_array($role, ['compliance', 'admin', 'super-admin'], true);
+            return $this->isPolicyReviewer($user, 'assurance');
         }
 
         if ($policy->status?->slug === 'management_review') {
-            return in_array($role, ['executive', 'admin', 'super-admin'], true);
+            return $this->isPolicyReviewer($user, 'management');
         }
 
         return false;
@@ -78,7 +86,7 @@ class PolicyPolicy
     public function publish(User $user, Policy $policy): bool
     {
         return $policy->status?->slug === 'approved'
-            && in_array($user->userRole?->name, ['executive', 'admin', 'super-admin'], true);
+            && $this->isPolicyReviewer($user, 'management');
     }
 
     public function archive(User $user, Policy $policy): bool
@@ -95,5 +103,14 @@ class PolicyPolicy
     private function isExecutive(User $user): bool
     {
         return in_array($user->userRole?->name, ['executive', 'admin', 'super-admin'], true);
+    }
+
+    private function isPolicyReviewer(User $user, string $groupSlug): bool
+    {
+        if ($user->relationLoaded('policyReviewerGroups')) {
+            return $user->policyReviewerGroups->contains('slug', $groupSlug);
+        }
+
+        return $user->policyReviewerGroups()->where('slug', $groupSlug)->exists();
     }
 }

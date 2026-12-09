@@ -14,6 +14,8 @@ use Illuminate\Validation\ValidationException;
 
 class PolicyWorkflow
 {
+    private const MANAGEMENT_APPROVAL_QUORUM = 3;
+
     public function submit(Policy $policy, User $actor): Policy
     {
         return DB::transaction(function () use ($policy, $actor) {
@@ -58,6 +60,10 @@ class PolicyWorkflow
         $this->ensureActorIsNotOwner($policy, $actor);
 
         return DB::transaction(function () use ($policy, $actor, $comments) {
+            $policy = Policy::query()
+                ->with('status')
+                ->lockForUpdate()
+                ->findOrFail($policy->id);
             $currentSlug = $policy->status?->slug;
 
             if ($currentSlug === 'sponsor_review') {
@@ -75,7 +81,29 @@ class PolicyWorkflow
                 ]);
             }
 
+            if ($stage === 'assurance_compliance') {
+                $this->ensureActorIsPolicyReviewer($actor, 'assurance');
+            } elseif ($stage === 'management') {
+                $this->ensureActorIsPolicyReviewer($actor, 'management');
+            }
+
             $this->recordDecision($policy, $stage, 'approved', $actor, $comments);
+
+            if ($stage === 'management') {
+                $versionId = $policy->versions()->latest('version_number')->value('id');
+                $approvals = PolicyApproval::query()
+                    ->where('policy_version_id', $versionId)
+                    ->where('stage', 'management')
+                    ->where('decision', 'approved')
+                    ->distinct()
+                    ->count('approver_id');
+
+                if ($approvals < self::MANAGEMENT_APPROVAL_QUORUM) {
+                    $this->recordPendingManagementApproval($policy, $actor, $approvals);
+
+                    return $policy->fresh(['status', 'versions.approvals', 'owner', 'department', 'category']);
+                }
+            }
 
             $this->transition(
                 $policy,
@@ -106,6 +134,7 @@ class PolicyWorkflow
                 'status' => 'Only policies under review can be returned for revision.',
             ]);
         }
+        $this->ensureActorCanReviewCurrentStage($policy, $actor);
 
         return DB::transaction(function () use ($policy, $actor, $comments) {
             $stage = match ($policy->status->slug) {
@@ -133,6 +162,7 @@ class PolicyWorkflow
                 'status' => 'Only policies under review can be rejected.',
             ]);
         }
+        $this->ensureActorCanReviewCurrentStage($policy, $actor);
 
         return DB::transaction(function () use ($policy, $actor, $comments) {
             $stage = match ($policy->status->slug) {
@@ -149,6 +179,8 @@ class PolicyWorkflow
 
     public function publish(Policy $policy, User $actor, ?string $effectiveDate = null, ?string $reviewDate = null): Policy
     {
+        $this->ensureActorIsPolicyReviewer($actor, 'management');
+
         if ($policy->status?->slug !== 'approved') {
             throw ValidationException::withMessages([
                 'status' => 'Only approved policies can be published.',
@@ -224,6 +256,17 @@ class PolicyWorkflow
             ]);
         }
 
+        if ($decision === 'approved' && PolicyApproval::query()
+            ->where('policy_version_id', $version->id)
+            ->where('stage', $stage)
+            ->where('approver_id', $actor->id)
+            ->where('decision', 'approved')
+            ->exists()) {
+            throw ValidationException::withMessages([
+                'approver_id' => 'You have already approved this policy stage.',
+            ]);
+        }
+
         PolicyApproval::create([
             'policy_version_id' => $version->id,
             'stage' => $stage,
@@ -241,6 +284,44 @@ class PolicyWorkflow
                 'approver_id' => 'Policy owners cannot make review decisions on their own policies.',
             ]);
         }
+    }
+
+    private function ensureActorCanReviewCurrentStage(Policy $policy, User $actor): void
+    {
+        if ($policy->status?->slug === 'assurance_compliance_review') {
+            $this->ensureActorIsPolicyReviewer($actor, 'assurance');
+        } elseif ($policy->status?->slug === 'management_review') {
+            $this->ensureActorIsPolicyReviewer($actor, 'management');
+        }
+    }
+
+    private function ensureActorIsPolicyReviewer(User $actor, string $groupSlug): void
+    {
+        $isReviewer = $actor->relationLoaded('policyReviewerGroups')
+            ? $actor->policyReviewerGroups->contains('slug', $groupSlug)
+            : $actor->policyReviewerGroups()->where('slug', $groupSlug)->exists();
+
+        if (!$isReviewer) {
+            throw ValidationException::withMessages([
+                'approver_id' => 'You are not a member of the assigned policy reviewer group.',
+            ]);
+        }
+    }
+
+    private function recordPendingManagementApproval(Policy $policy, User $actor, int $approvals): void
+    {
+        PolicyAuditEvent::create([
+            'policy_id' => $policy->id,
+            'actor_id' => $actor->id,
+            'event' => 'management_approval_recorded',
+            'from_status' => 'management_review',
+            'to_status' => 'management_review',
+            'metadata' => [
+                'stage' => 'management',
+                'approvals' => $approvals,
+                'required_approvals' => self::MANAGEMENT_APPROVAL_QUORUM,
+            ],
+        ]);
     }
 
     private function transition(

@@ -29,9 +29,23 @@ class PolicyController extends Controller
         $role = $user->userRole?->name;
 
         if (!in_array($role, ['executive', 'admin', 'super-admin'], true)) {
-            $query->where(function ($builder) use ($user) {
+            $reviewStages = [];
+            if ($user->policyReviewerGroups()->where('slug', 'assurance')->exists()) {
+                $reviewStages[] = 'assurance_compliance_review';
+            }
+            if ($user->policyReviewerGroups()->where('slug', 'management')->exists()) {
+                $reviewStages[] = 'management_review';
+            }
+
+            $query->where(function ($builder) use ($user, $reviewStages) {
                 $builder->where('owner_id', $user->id)
                     ->orWhere('department_id', $user->department_id);
+
+                if ($reviewStages) {
+                    $builder->orWhereHas('status', fn ($statusQuery) =>
+                        $statusQuery->whereIn('slug', $reviewStages)
+                    );
+                }
             });
         }
 

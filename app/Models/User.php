@@ -74,4 +74,10 @@ class User extends Authenticatable
     {
         return $this->belongsTo(Department::class);
     }
+
+    public function policyReviewerGroups()
+    {
+        return $this->belongsToMany(PolicyReviewerGroup::class, 'policy_reviewer_group_user')
+            ->withTimestamps();
+    }
 }

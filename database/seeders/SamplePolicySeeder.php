@@ -7,6 +7,7 @@ use App\Models\Policy;
 use App\Models\PolicyApproval;
 use App\Models\PolicyAuditEvent;
 use App\Models\PolicyCategory;
+use App\Models\PolicyReviewerGroup;
 use App\Models\PolicyStatus;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -29,12 +30,20 @@ class SamplePolicySeeder extends Seeder
         $sponsor = User::whereHas('userRole', fn ($query) =>
             $query->whereIn('name', ['support1', 'support2'])
         )->firstOrFail();
-        $complianceReviewer = User::whereHas('userRole', fn ($query) =>
-            $query->where('name', 'compliance')
-        )->firstOrFail();
-        $executive = User::whereHas('userRole', fn ($query) =>
-            $query->whereIn('name', ['executive', 'admin', 'super-admin'])
-        )->firstOrFail();
+        $assuranceReviewers = PolicyReviewerGroup::where('slug', 'assurance')
+            ->firstOrFail()
+            ->members()
+            ->orderBy('users.id')
+            ->get();
+        $managementMembers = PolicyReviewerGroup::where('slug', 'management')
+            ->firstOrFail()
+            ->members()
+            ->orderBy('users.id')
+            ->get();
+        if ($assuranceReviewers->isEmpty() || $managementMembers->count() < 3) {
+            throw new \RuntimeException('Seed assurance and at least three management reviewers before sample policies.');
+        }
+        $assuranceReviewer = $assuranceReviewers->first();
         $departmentId = Department::query()->value('id');
 
         if (!$departmentId) {
@@ -111,7 +120,7 @@ class SamplePolicySeeder extends Seeder
                 ? now()->subMonths(2)
                 : null;
             $submittedAt = $publishedAt
-                ? $publishedAt->copy()->subDays(3)
+                ? $publishedAt->copy()->subDays(5)
                 : now()->subDays(7);
             $version = $isSubmitted
                 ? $policy->versions()->updateOrCreate(
@@ -130,8 +139,7 @@ class SamplePolicySeeder extends Seeder
             if ($sample['status_slug'] === 'published') {
                 foreach ([
                     'sponsor' => [$sponsor, $submittedAt->copy()->addDay()],
-                    'assurance_compliance' => [$complianceReviewer, $submittedAt->copy()->addDays(2)],
-                    'management' => [$executive, $submittedAt->copy()->addDays(3)],
+                    'assurance_compliance' => [$assuranceReviewer, $submittedAt->copy()->addDays(2)],
                 ] as $stage => [$approver, $decidedAt]) {
                     PolicyApproval::updateOrCreate(
                         ['policy_version_id' => $version->id, 'stage' => $stage],
@@ -143,6 +151,21 @@ class SamplePolicySeeder extends Seeder
                         ]
                     );
                 }
+
+                foreach ($managementMembers->take(3)->values() as $index => $member) {
+                    PolicyApproval::updateOrCreate(
+                        ['policy_version_id' => $version->id, 'stage' => 'management', 'approver_id' => $member->id],
+                        [
+                            'decision' => 'approved',
+                            'comments' => 'Sample management approval for development.',
+                            'decided_at' => $submittedAt->copy()->addDays($index + 3),
+                        ]
+                    );
+                }
+                PolicyApproval::where('policy_version_id', $version->id)
+                    ->where('stage', 'management')
+                    ->whereNotIn('approver_id', $managementMembers->take(3)->pluck('id'))
+                    ->delete();
             }
 
             if ($sample['status_slug'] === 'assurance_compliance_review') {
@@ -187,23 +210,34 @@ class SamplePolicySeeder extends Seeder
             if ($sample['status_slug'] === 'published') {
                 $this->recordEvent(
                     $policy,
-                    $complianceReviewer->id,
+                    $assuranceReviewer->id,
                     'approved',
                     'assurance_compliance_review',
                     'management_review',
                     $submittedAt->copy()->addDays(2)
                 );
+                foreach ($managementMembers->take(2)->values() as $index => $member) {
+                    $this->recordEvent(
+                        $policy,
+                        $member->id,
+                        'management_approval_recorded',
+                        'management_review',
+                        'management_review',
+                        $submittedAt->copy()->addDays($index + 3)
+                    );
+                }
+                $finalManagementMember = $managementMembers->get(2);
                 $this->recordEvent(
                     $policy,
-                    $executive->id,
+                    $finalManagementMember->id,
                     'approved',
                     'management_review',
                     'approved',
-                    $submittedAt->copy()->addDays(3)
+                    $submittedAt->copy()->addDays(5)
                 );
                 $this->recordEvent(
                     $policy,
-                    $executive->id,
+                    $finalManagementMember->id,
                     'published',
                     'approved',
                     'published',
@@ -221,13 +255,17 @@ class SamplePolicySeeder extends Seeder
         string $toStatus,
         \Illuminate\Support\Carbon $occurredAt
     ): void {
-        $auditEvent = PolicyAuditEvent::firstOrNew(
-            [
-                'policy_id' => $policy->id,
-                'event' => $event,
-                'to_status' => $toStatus,
-            ]
-        );
+        $identity = [
+            'policy_id' => $policy->id,
+            'event' => $event,
+            'from_status' => $fromStatus,
+            'to_status' => $toStatus,
+        ];
+        if ($event === 'management_approval_recorded') {
+            $identity['actor_id'] = $actorId;
+        }
+
+        $auditEvent = PolicyAuditEvent::firstOrNew($identity);
         $auditEvent->fill([
             'actor_id' => $actorId,
             'from_status' => $fromStatus,

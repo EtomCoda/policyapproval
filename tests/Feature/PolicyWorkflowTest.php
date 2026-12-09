@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\PolicyStatus;
+use App\Models\PolicyReviewerGroup;
 use App\Models\PolicyVersion;
 use App\Models\User;
 use App\Models\UserRole;
@@ -25,13 +26,29 @@ class PolicyWorkflowTest extends TestCase
     {
         $ownerRole = UserRole::create(['name' => 'user', 'is_admin' => false]);
         $reviewerRole = UserRole::create(['name' => 'support1', 'is_admin' => false]);
-        $complianceRole = UserRole::create(['name' => 'compliance', 'is_admin' => false]);
         $executiveRole = UserRole::create(['name' => 'executive', 'is_admin' => true]);
 
         $owner = User::factory()->create(['user_role_id' => $ownerRole->id]);
         $reviewer = User::factory()->create(['user_role_id' => $reviewerRole->id]);
-        $complianceReviewer = User::factory()->create(['user_role_id' => $complianceRole->id]);
+        $complianceReviewer = User::factory()->create(['user_role_id' => $ownerRole->id]);
         $executive = User::factory()->create(['user_role_id' => $executiveRole->id]);
+        $boardMemberTwo = User::factory()->create(['user_role_id' => $ownerRole->id]);
+        $boardMemberThree = User::factory()->create(['user_role_id' => $ownerRole->id]);
+
+        $assuranceGroup = PolicyReviewerGroup::create([
+            'name' => 'Assurance Reviewers',
+            'slug' => 'assurance',
+        ]);
+        $managementGroup = PolicyReviewerGroup::create([
+            'name' => 'Management Board',
+            'slug' => 'management',
+        ]);
+        $assuranceGroup->members()->attach($complianceReviewer);
+        $managementGroup->members()->attach([
+            $executive->id,
+            $boardMemberTwo->id,
+            $boardMemberThree->id,
+        ]);
 
         $this->seedPolicyStatuses();
 
@@ -102,6 +119,20 @@ class PolicyWorkflowTest extends TestCase
             'comments' => 'Management approval complete.',
         ])
             ->assertOk()
+            ->assertJsonPath('status.slug', 'management_review');
+
+        Sanctum::actingAs($boardMemberTwo);
+        $this->postJson("/api/policies/{$uuid}/approve", [
+            'comments' => 'Second management approval.',
+        ])
+            ->assertOk()
+            ->assertJsonPath('status.slug', 'management_review');
+
+        Sanctum::actingAs($boardMemberThree);
+        $this->postJson("/api/policies/{$uuid}/approve", [
+            'comments' => 'Third management approval.',
+        ])
+            ->assertOk()
             ->assertJsonPath('status.slug', 'published');
 
         $this->assertDatabaseHas('policy_approvals', [
@@ -117,17 +148,24 @@ class PolicyWorkflowTest extends TestCase
             'decision' => 'approved',
             'approver_id' => $executive->id,
         ]);
+        $this->assertSame(
+            3,
+            \App\Models\PolicyApproval::where('stage', 'management')
+                ->where('decision', 'approved')
+                ->distinct()
+                ->count('approver_id')
+        );
         $this->assertDatabaseHas('policy_audit_events', [
             'policy_id' => $policyId,
             'event' => 'approved',
-            'actor_id' => $executive->id,
+            'actor_id' => $boardMemberThree->id,
             'from_status' => 'management_review',
             'to_status' => 'approved',
         ]);
         $this->assertDatabaseHas('policy_audit_events', [
             'policy_id' => $policyId,
             'event' => 'published',
-            'actor_id' => $executive->id,
+            'actor_id' => $boardMemberThree->id,
             'from_status' => 'approved',
             'to_status' => 'published',
         ]);

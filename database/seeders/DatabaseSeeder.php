@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
             UserRoleSeeder::class,
             PrioritySeeder::class,
             UserSeeder::class,
+            PolicyReviewerGroupSeeder::class,
             CategorySeeder::class,
             LocationSeeder::class,
             FaqSeeder::class,
