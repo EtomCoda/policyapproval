@@ -32,9 +32,13 @@ class PolicyWorkflowTest extends TestCase
         $reviewer = User::factory()->create(['user_role_id' => $reviewerRole->id]);
         $unassignedSponsor = User::factory()->create(['user_role_id' => $ownerRole->id]);
         $complianceReviewer = User::factory()->create(['user_role_id' => $ownerRole->id]);
+        $assuranceReviewerTwo = User::factory()->create(['user_role_id' => $ownerRole->id]);
+        $assuranceReviewerThree = User::factory()->create(['user_role_id' => $ownerRole->id]);
         $executive = User::factory()->create(['user_role_id' => $executiveRole->id]);
         $boardMemberTwo = User::factory()->create(['user_role_id' => $ownerRole->id]);
         $boardMemberThree = User::factory()->create(['user_role_id' => $ownerRole->id]);
+        $boardMemberFour = User::factory()->create(['user_role_id' => $ownerRole->id]);
+        $boardMemberFive = User::factory()->create(['user_role_id' => $ownerRole->id]);
 
         $assuranceGroup = PolicyReviewerGroup::create([
             'name' => 'Assurance Reviewers',
@@ -49,11 +53,17 @@ class PolicyWorkflowTest extends TestCase
             'slug' => 'management',
         ]);
         $sponsorGroup->members()->attach([$reviewer->id, $unassignedSponsor->id]);
-        $assuranceGroup->members()->attach($complianceReviewer);
+        $assuranceGroup->members()->attach([
+            $complianceReviewer->id,
+            $assuranceReviewerTwo->id,
+            $assuranceReviewerThree->id,
+        ]);
         $managementGroup->members()->attach([
             $executive->id,
             $boardMemberTwo->id,
             $boardMemberThree->id,
+            $boardMemberFour->id,
+            $boardMemberFive->id,
         ]);
 
         $this->seedPolicyStatuses();
@@ -124,10 +134,21 @@ class PolicyWorkflowTest extends TestCase
             'comments' => 'This role cannot approve the compliance stage.',
         ])->assertForbidden();
 
+        Sanctum::actingAs($assuranceReviewerTwo);
+
+        $this->postJson("/api/policies/{$uuid}/approve", [
+            'comments' => 'First Assurance approval.',
+        ])
+            ->assertOk()
+            ->assertJsonPath('status.slug', 'assurance_compliance_review');
+        $this->postJson("/api/policies/{$uuid}/approve", [
+            'comments' => 'A reviewer cannot vote twice.',
+        ])->assertUnprocessable();
+
         Sanctum::actingAs($complianceReviewer);
 
         $this->postJson("/api/policies/{$uuid}/approve", [
-            'comments' => 'Assurance and compliance checks complete.',
+            'comments' => 'Second Assurance approval.',
         ])
             ->assertOk()
             ->assertJsonPath('status.slug', 'management_review');
@@ -148,8 +169,22 @@ class PolicyWorkflowTest extends TestCase
             ->assertJsonPath('status.slug', 'management_review');
 
         Sanctum::actingAs($boardMemberThree);
+        $this->postJson("/api/policies/{$uuid}/reject", [
+            'comments' => 'First management rejection.',
+        ])
+            ->assertOk()
+            ->assertJsonPath('status.slug', 'management_review');
+
+        Sanctum::actingAs($boardMemberFour);
+        $this->postJson("/api/policies/{$uuid}/reject", [
+            'comments' => 'Second management rejection.',
+        ])
+            ->assertOk()
+            ->assertJsonPath('status.slug', 'management_review');
+
+        Sanctum::actingAs($boardMemberFive);
         $this->postJson("/api/policies/{$uuid}/approve", [
-            'comments' => 'Third management approval.',
+            'comments' => 'The fifth vote breaks the two-to-two split.',
         ])
             ->assertOk()
             ->assertJsonPath('status.slug', 'published');
@@ -162,6 +197,13 @@ class PolicyWorkflowTest extends TestCase
             'stage' => 'assurance_compliance',
             'decision' => 'approved',
         ]);
+        $this->assertSame(
+            2,
+            \App\Models\PolicyApproval::where('stage', 'assurance_compliance')
+                ->where('decision', 'approved')
+                ->distinct()
+                ->count('approver_id')
+        );
         $this->assertDatabaseHas('policy_approvals', [
             'stage' => 'management',
             'decision' => 'approved',
@@ -174,17 +216,24 @@ class PolicyWorkflowTest extends TestCase
                 ->distinct()
                 ->count('approver_id')
         );
+        $this->assertSame(
+            2,
+            \App\Models\PolicyApproval::where('stage', 'management')
+                ->where('decision', 'rejected')
+                ->distinct()
+                ->count('approver_id')
+        );
         $this->assertDatabaseHas('policy_audit_events', [
             'policy_id' => $policyId,
             'event' => 'approved',
-            'actor_id' => $boardMemberThree->id,
+            'actor_id' => $boardMemberFive->id,
             'from_status' => 'management_review',
             'to_status' => 'approved',
         ]);
         $this->assertDatabaseHas('policy_audit_events', [
             'policy_id' => $policyId,
             'event' => 'published',
-            'actor_id' => $boardMemberThree->id,
+            'actor_id' => $boardMemberFive->id,
             'from_status' => 'approved',
             'to_status' => 'published',
         ]);
@@ -195,6 +244,198 @@ class PolicyWorkflowTest extends TestCase
             'id' => $policyId,
             'review_date' => $expectedReviewDate,
         ]);
+    }
+
+    public function test_small_assurance_groups_require_two_votes_unless_they_have_one_member(): void
+    {
+        $ownerRole = UserRole::create(['name' => 'user', 'is_admin' => false]);
+        $owner = User::factory()->create(['user_role_id' => $ownerRole->id]);
+        $sponsor = User::factory()->create(['user_role_id' => $ownerRole->id]);
+        $reviewers = User::factory()->count(2)->create(['user_role_id' => $ownerRole->id]);
+        $sponsorGroup = PolicyReviewerGroup::create([
+            'name' => 'Eligible Sponsors',
+            'slug' => 'eligible-sponsors',
+        ]);
+        $sponsorGroup->members()->attach($sponsor);
+        $assuranceGroup = PolicyReviewerGroup::create([
+            'name' => 'Assurance Reviewers',
+            'slug' => 'assurance',
+        ]);
+        $assuranceGroup->members()->attach($reviewers);
+        $this->seedPolicyStatuses();
+
+        Sanctum::actingAs($owner);
+        $twoMemberPolicy = $this->postJson('/api/policies', [
+            'title' => 'Two Member Assurance Quorum Policy',
+            'content' => 'Policy content.',
+        ])->assertCreated();
+        $twoMemberUuid = $twoMemberPolicy->json('uuid');
+        $this->postJson("/api/policies/{$twoMemberUuid}/submit", [
+            'sponsor_id' => $sponsor->id,
+        ])->assertOk();
+        Sanctum::actingAs($sponsor);
+        $this->postJson("/api/policies/{$twoMemberUuid}/approve")
+            ->assertOk()
+            ->assertJsonPath('status.slug', 'assurance_compliance_review');
+
+        Sanctum::actingAs($reviewers[0]);
+        $this->postJson("/api/policies/{$twoMemberUuid}/approve")
+            ->assertOk()
+            ->assertJsonPath('status.slug', 'assurance_compliance_review');
+        Sanctum::actingAs($reviewers[1]);
+        $this->postJson("/api/policies/{$twoMemberUuid}/approve")
+            ->assertOk()
+            ->assertJsonPath('status.slug', 'management_review');
+
+        $assuranceGroup->members()->detach($reviewers[1]->id);
+        Sanctum::actingAs($owner);
+        $oneMemberPolicy = $this->postJson('/api/policies', [
+            'title' => 'One Member Assurance Policy',
+            'content' => 'Policy content.',
+        ])->assertCreated();
+        $oneMemberUuid = $oneMemberPolicy->json('uuid');
+        $this->postJson("/api/policies/{$oneMemberUuid}/submit", [
+            'sponsor_id' => $sponsor->id,
+        ])->assertOk();
+        Sanctum::actingAs($sponsor);
+        $this->postJson("/api/policies/{$oneMemberUuid}/approve")
+            ->assertOk()
+            ->assertJsonPath('status.slug', 'assurance_compliance_review');
+        Sanctum::actingAs($reviewers[0]);
+        $this->postJson("/api/policies/{$oneMemberUuid}/approve")
+            ->assertOk()
+            ->assertJsonPath('status.slug', 'management_review');
+    }
+
+    public function test_assurance_rejection_requires_the_group_vote_threshold(): void
+    {
+        $ownerRole = UserRole::create(['name' => 'user', 'is_admin' => false]);
+        $owner = User::factory()->create(['user_role_id' => $ownerRole->id]);
+        $sponsor = User::factory()->create(['user_role_id' => $ownerRole->id]);
+        $assuranceReviewers = User::factory()->count(3)->create([
+            'user_role_id' => $ownerRole->id,
+        ]);
+        $sponsorGroup = PolicyReviewerGroup::create([
+            'name' => 'Eligible Sponsors',
+            'slug' => 'eligible-sponsors',
+        ]);
+        $sponsorGroup->members()->attach($sponsor);
+        $assuranceGroup = PolicyReviewerGroup::create([
+            'name' => 'Assurance Reviewers',
+            'slug' => 'assurance',
+        ]);
+        $assuranceGroup->members()->attach($assuranceReviewers);
+        $this->seedPolicyStatuses();
+
+        Sanctum::actingAs($owner);
+        $policy = $this->postJson('/api/policies', [
+            'title' => 'Assurance Rejection Threshold Policy',
+            'content' => 'Policy content.',
+        ])->assertCreated();
+        $uuid = $policy->json('uuid');
+
+        $this->postJson("/api/policies/{$uuid}/submit", [
+            'sponsor_id' => $sponsor->id,
+        ])->assertOk();
+
+        Sanctum::actingAs($sponsor);
+        $this->postJson("/api/policies/{$uuid}/approve")->assertOk()
+            ->assertJsonPath('status.slug', 'assurance_compliance_review');
+
+        Sanctum::actingAs($assuranceReviewers[0]);
+        $this->postJson("/api/policies/{$uuid}/reject", [
+            'comments' => 'First Assurance rejection.',
+        ])->assertOk()
+            ->assertJsonPath('status.slug', 'assurance_compliance_review');
+
+        Sanctum::actingAs($assuranceReviewers[1]);
+        $this->postJson("/api/policies/{$uuid}/reject", [
+            'comments' => 'Second Assurance rejection.',
+        ])->assertOk()
+            ->assertJsonPath('status.slug', 'rejected');
+
+        $this->assertSame(
+            2,
+            \App\Models\PolicyApproval::where('stage', 'assurance_compliance')
+                ->where('decision', 'rejected')
+                ->distinct()
+                ->count('approver_id')
+        );
+    }
+
+    public function test_assurance_revision_request_is_available_again_for_a_resubmitted_version(): void
+    {
+        $ownerRole = UserRole::create(['name' => 'user', 'is_admin' => false]);
+        $owner = User::factory()->create(['user_role_id' => $ownerRole->id]);
+        $sponsor = User::factory()->create(['user_role_id' => $ownerRole->id]);
+        $assuranceReviewer = User::factory()->create(['user_role_id' => $ownerRole->id]);
+        $sponsorGroup = PolicyReviewerGroup::create([
+            'name' => 'Eligible Sponsors',
+            'slug' => 'eligible-sponsors',
+        ]);
+        $sponsorGroup->members()->attach($sponsor);
+        $assuranceGroup = PolicyReviewerGroup::create([
+            'name' => 'Assurance Reviewers',
+            'slug' => 'assurance',
+        ]);
+        $assuranceGroup->members()->attach($assuranceReviewer);
+        $this->seedPolicyStatuses();
+
+        Sanctum::actingAs($owner);
+        $policy = $this->postJson('/api/policies', [
+            'title' => 'Assurance Revision Cycle Policy',
+            'content' => 'Initial content.',
+        ])->assertCreated();
+        $uuid = $policy->json('uuid');
+        $policyId = $policy->json('id');
+
+        $this->postJson("/api/policies/{$uuid}/submit", [
+            'sponsor_id' => $sponsor->id,
+        ])->assertOk();
+        Sanctum::actingAs($sponsor);
+        $this->postJson("/api/policies/{$uuid}/approve")
+            ->assertOk()
+            ->assertJsonPath('status.slug', 'assurance_compliance_review');
+
+        Sanctum::actingAs($assuranceReviewer);
+        $this->postJson("/api/policies/{$uuid}/request-revision", [
+            'comments' => 'Consolidated Assurance changes for version one.',
+        ])->assertOk()
+            ->assertJsonPath('status.slug', 'revision_requested');
+
+        Sanctum::actingAs($owner);
+        $this->putJson("/api/policies/{$uuid}", [
+            'content' => 'Revised content.',
+        ])->assertOk();
+        $this->postJson("/api/policies/{$uuid}/submit", [
+            'sponsor_id' => $sponsor->id,
+        ])->assertOk();
+
+        Sanctum::actingAs($sponsor);
+        $this->postJson("/api/policies/{$uuid}/approve")
+            ->assertOk()
+            ->assertJsonPath('status.slug', 'assurance_compliance_review');
+
+        Sanctum::actingAs($assuranceReviewer);
+        $this->postJson("/api/policies/{$uuid}/request-revision", [
+            'comments' => 'Consolidated Assurance changes for version two.',
+        ])->assertOk()
+            ->assertJsonPath('status.slug', 'revision_requested');
+
+        $this->assertSame(
+            2,
+            \App\Models\PolicyApproval::where('stage', 'assurance_compliance')
+                ->where('decision', 'revision_requested')
+                ->count()
+        );
+        $this->assertSame(
+            2,
+            \App\Models\PolicyApproval::where('stage', 'assurance_compliance')
+                ->where('decision', 'revision_requested')
+                ->whereIn('policy_version_id', PolicyVersion::where('policy_id', $policyId)->pluck('id'))
+                ->distinct()
+                ->count('policy_version_id')
+        );
     }
 
     public function test_resubmission_creates_a_new_snapshot_without_changing_the_previous_version(): void

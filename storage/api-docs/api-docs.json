@@ -2939,7 +2939,7 @@
                 "tags": [
                     "Policies"
                 ],
-                "summary": "Approve at the current review stage; the third distinct management-board approval publishes the policy",
+                "summary": "Approve at the current stage; Assurance and Management require max(2, floor(75% of group members)) distinct votes, while a one-member group requires one vote",
                 "operationId": "postPoliciesByPolicyApprove",
                 "requestBody": {
                     "content": {
@@ -2957,7 +2957,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "Approval recorded; policy advances or is published when management quorum is reached"
+                        "description": "Vote recorded; group-stage policies remain under review until the approval threshold is reached; Management approval publishes the policy"
                     }
                 }
             },
@@ -2978,7 +2978,7 @@
                 "tags": [
                     "Policies"
                 ],
-                "summary": "Return a policy for revision",
+                "summary": "Submit one consolidated revision request for the current review stage and policy version",
                 "operationId": "postPoliciesByPolicyRequestRevision",
                 "requestBody": {
                     "required": true,
@@ -3000,7 +3000,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "Revision requested"
+                        "description": "Revision requested; the opportunity resets when the owner submits a new policy version"
                     }
                 }
             },
@@ -3021,7 +3021,7 @@
                 "tags": [
                     "Policies"
                 ],
-                "summary": "Reject a policy under review",
+                "summary": "Cast a rejection vote; Assurance and Management require max(2, floor(75% of group members)) distinct votes",
                 "operationId": "postPoliciesByPolicyReject",
                 "requestBody": {
                     "required": true,
@@ -3043,7 +3043,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "Policy rejected"
+                        "description": "Rejection vote recorded; the policy is rejected only when the stage rejection threshold is reached"
                     }
                 }
             },

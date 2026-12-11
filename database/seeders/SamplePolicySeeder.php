@@ -42,10 +42,10 @@ class SamplePolicySeeder extends Seeder
             ->members()
             ->orderBy('users.id')
             ->get();
-        if ($assuranceReviewers->isEmpty() || $managementMembers->count() < 3) {
-            throw new \RuntimeException('Seed assurance and at least three management reviewers before sample policies.');
+        if ($assuranceReviewers->count() < 2 || $managementMembers->count() < 3) {
+            throw new \RuntimeException('Seed at least two assurance and three management reviewers before sample policies.');
         }
-        $assuranceReviewer = $assuranceReviewers->first();
+        $assuranceQuorum = $assuranceReviewers->take(2);
         $departmentId = Department::query()->value('id');
 
         if (!$departmentId) {
@@ -146,7 +146,6 @@ class SamplePolicySeeder extends Seeder
             if ($sample['status_slug'] === 'published') {
                 foreach ([
                     'sponsor' => [$sponsor, $submittedAt->copy()->addDay()],
-                    'assurance_compliance' => [$assuranceReviewer, $submittedAt->copy()->addDays(2)],
                 ] as $stage => [$approver, $decidedAt]) {
                     PolicyApproval::updateOrCreate(
                         ['policy_version_id' => $version->id, 'stage' => $stage],
@@ -158,6 +157,25 @@ class SamplePolicySeeder extends Seeder
                         ]
                     );
                 }
+
+                foreach ($assuranceQuorum as $index => $reviewer) {
+                    PolicyApproval::updateOrCreate(
+                        [
+                            'policy_version_id' => $version->id,
+                            'stage' => 'assurance_compliance',
+                            'approver_id' => $reviewer->id,
+                        ],
+                        [
+                            'decision' => 'approved',
+                            'comments' => 'Sample Assurance approval for development.',
+                            'decided_at' => $submittedAt->copy()->addDays($index + 2),
+                        ]
+                    );
+                }
+                PolicyApproval::where('policy_version_id', $version->id)
+                    ->where('stage', 'assurance_compliance')
+                    ->whereNotIn('approver_id', $assuranceQuorum->pluck('id'))
+                    ->delete();
 
                 foreach ($managementMembers->take(3)->values() as $index => $member) {
                     PolicyApproval::updateOrCreate(
@@ -215,19 +233,29 @@ class SamplePolicySeeder extends Seeder
             }
 
             if ($sample['status_slug'] === 'published') {
+                $firstAssuranceReviewer = $assuranceQuorum->first();
+                $secondAssuranceReviewer = $assuranceQuorum->last();
                 $this->recordEvent(
                     $policy,
-                    $assuranceReviewer->id,
+                    $firstAssuranceReviewer->id,
+                    'policy_vote_recorded',
+                    'assurance_compliance_review',
+                    'assurance_compliance_review',
+                    $submittedAt->copy()->addDays(2)
+                );
+                $this->recordEvent(
+                    $policy,
+                    $secondAssuranceReviewer->id,
                     'approved',
                     'assurance_compliance_review',
                     'management_review',
-                    $submittedAt->copy()->addDays(2)
+                    $submittedAt->copy()->addDays(3)
                 );
                 foreach ($managementMembers->take(2)->values() as $index => $member) {
                     $this->recordEvent(
                         $policy,
                         $member->id,
-                        'management_approval_recorded',
+                        'policy_vote_recorded',
                         'management_review',
                         'management_review',
                         $submittedAt->copy()->addDays($index + 3)
@@ -268,7 +296,7 @@ class SamplePolicySeeder extends Seeder
             'from_status' => $fromStatus,
             'to_status' => $toStatus,
         ];
-        if ($event === 'management_approval_recorded') {
+        if ($event === 'management_approval_recorded' || $event === 'policy_vote_recorded') {
             $identity['actor_id'] = $actorId;
         }
 
