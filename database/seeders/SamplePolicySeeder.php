@@ -133,6 +133,7 @@ class SamplePolicySeeder extends Seeder
                     ['version_number' => 1],
                     [
                         'title' => $sample['title'],
+                        'summary' => $sample['summary'],
                         'content' => $sample['content'],
                         'change_summary' => 'Sample seed policy',
                         'submitted_by' => $owner->id,

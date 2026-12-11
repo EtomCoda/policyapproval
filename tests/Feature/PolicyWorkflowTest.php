@@ -438,6 +438,168 @@ class PolicyWorkflowTest extends TestCase
         );
     }
 
+    public function test_published_policy_early_update_is_reviewed_as_a_new_version(): void
+    {
+        $ownerRole = UserRole::create(['name' => 'user', 'is_admin' => false]);
+        $owner = User::factory()->create(['user_role_id' => $ownerRole->id]);
+        $sponsors = User::factory()->count(2)->create(['user_role_id' => $ownerRole->id]);
+        $assuranceReviewers = User::factory()->count(3)->create(['user_role_id' => $ownerRole->id]);
+        $managementReviewers = User::factory()->count(5)->create(['user_role_id' => $ownerRole->id]);
+
+        foreach ([
+            'eligible-sponsors' => $sponsors,
+            'assurance' => $assuranceReviewers,
+            'management' => $managementReviewers,
+        ] as $slug => $members) {
+            $group = PolicyReviewerGroup::create([
+                'name' => str($slug)->headline()->toString(),
+                'slug' => $slug,
+            ]);
+            $group->members()->attach($members);
+        }
+        $this->seedPolicyStatuses();
+
+        Sanctum::actingAs($owner);
+        $response = $this->postJson('/api/policies', [
+            'title' => 'Published Policy Before Update',
+            'summary' => 'Original summary.',
+            'content' => 'Original published content.',
+        ])->assertCreated();
+        $uuid = $response->json('uuid');
+        $policyId = $response->json('id');
+
+        $this->postJson("/api/policies/{$uuid}/submit", [
+            'sponsor_id' => $sponsors[0]->id,
+        ])->assertOk();
+        Sanctum::actingAs($sponsors[0]);
+        $this->postJson("/api/policies/{$uuid}/approve")->assertOk()
+            ->assertJsonPath('status.slug', 'assurance_compliance_review');
+        foreach ($assuranceReviewers->take(2) as $reviewer) {
+            Sanctum::actingAs($reviewer);
+            $response = $this->postJson("/api/policies/{$uuid}/approve")->assertOk();
+        }
+        $response->assertJsonPath('status.slug', 'management_review');
+        foreach ($managementReviewers->take(3) as $reviewer) {
+            Sanctum::actingAs($reviewer);
+            $response = $this->postJson("/api/policies/{$uuid}/approve")->assertOk();
+        }
+        $response->assertJsonPath('status.slug', 'published');
+
+        Sanctum::actingAs($owner);
+        $this->putJson("/api/policies/{$uuid}", [
+            'content' => 'Must not overwrite the live version.',
+        ])->assertForbidden();
+        $this->postJson("/api/policies/{$uuid}/start-review", [
+            'review_type' => 'early_update',
+        ])->assertCreated()
+            ->assertJsonPath('review_draft.version_number', 2)
+            ->assertJsonPath('review_draft.based_on_version_id', PolicyVersion::where('policy_id', $policyId)
+                ->where('version_number', 1)
+                ->value('id'))
+            ->assertJsonPath('review_draft.content', 'Original published content.');
+
+        $this->putJson("/api/policies/{$uuid}/review-draft", [
+            'title' => 'Updated Policy Title',
+            'summary' => 'Updated summary.',
+            'content' => 'Proposed updated content.',
+        ])->assertOk()
+            ->assertJsonPath('review_draft.content', 'Proposed updated content.');
+
+        $this->assertDatabaseHas('policies', [
+            'id' => $policyId,
+            'title' => 'Published Policy Before Update',
+            'summary' => 'Original summary.',
+            'content' => 'Original published content.',
+        ]);
+        $this->assertDatabaseHas('policy_versions', [
+            'policy_id' => $policyId,
+            'version_number' => 1,
+            'content' => 'Original published content.',
+        ]);
+
+        $this->postJson("/api/policies/{$uuid}/submit", [
+            'sponsor_id' => $sponsors[1]->id,
+        ])->assertOk()
+            ->assertJsonPath('status.slug', 'sponsor_review');
+        Sanctum::actingAs($owner);
+        $this->getJson("/api/policies/{$uuid}")
+            ->assertOk()
+            ->assertJsonPath('content', 'Original published content.')
+            ->assertJsonPath('published_version.content', 'Original published content.');
+        Sanctum::actingAs($sponsors[1]);
+        $this->postJson("/api/policies/{$uuid}/request-revision", [
+            'comments' => 'Please make one consolidated revision before review.',
+        ])->assertOk()
+            ->assertJsonPath('status.slug', 'revision_requested');
+
+        Sanctum::actingAs($owner);
+        $this->putJson("/api/policies/{$uuid}/review-draft", [
+            'content' => 'Revised proposal after sponsor feedback.',
+        ])->assertOk()
+            ->assertJsonPath('review_draft.version_number', 3);
+        $this->postJson("/api/policies/{$uuid}/submit", [
+            'sponsor_id' => $sponsors[1]->id,
+        ])->assertOk()
+            ->assertJsonPath('status.slug', 'sponsor_review');
+
+        Sanctum::actingAs($sponsors[1]);
+        $this->postJson("/api/policies/{$uuid}/approve")->assertOk()
+            ->assertJsonPath('status.slug', 'assurance_compliance_review');
+        foreach ($assuranceReviewers->take(2) as $reviewer) {
+            Sanctum::actingAs($reviewer);
+            $response = $this->postJson("/api/policies/{$uuid}/approve")->assertOk();
+        }
+        $response->assertJsonPath('status.slug', 'management_review');
+        foreach ($managementReviewers->take(3) as $reviewer) {
+            Sanctum::actingAs($reviewer);
+            $response = $this->postJson("/api/policies/{$uuid}/approve")->assertOk();
+        }
+        $response->assertJsonPath('status.slug', 'published');
+
+        $this->assertDatabaseHas('policies', [
+            'id' => $policyId,
+            'title' => 'Updated Policy Title',
+            'summary' => 'Updated summary.',
+            'content' => 'Proposed updated content.',
+        ]);
+        $this->assertDatabaseHas('policy_versions', [
+            'policy_id' => $policyId,
+            'version_number' => 1,
+            'content' => 'Original published content.',
+        ]);
+        $this->assertDatabaseHas('policy_versions', [
+            'policy_id' => $policyId,
+            'version_number' => 2,
+            'review_type' => 'early_update',
+            'content' => 'Proposed updated content.',
+        ]);
+        $thirdVersion = PolicyVersion::where('policy_id', $policyId)
+            ->where('version_number', 3)
+            ->firstOrFail();
+        $this->assertSame('early_update', $thirdVersion->review_type);
+        $this->assertSame('Revised proposal after sponsor feedback.', $thirdVersion->content);
+        $this->assertNotNull($thirdVersion->published_at);
+        $this->assertNull(PolicyVersion::where('policy_id', $policyId)
+            ->where('version_number', 2)
+            ->value('published_at'));
+        $this->assertDatabaseHas('policy_approvals', [
+            'policy_version_id' => PolicyVersion::where('policy_id', $policyId)
+                ->where('version_number', 2)
+                ->value('id'),
+            'stage' => 'sponsor',
+            'decision' => 'revision_requested',
+        ]);
+        $this->assertDatabaseHas('policy_audit_events', [
+            'policy_id' => $policyId,
+            'event' => 'review_started',
+        ]);
+        $this->assertDatabaseHas('policy_audit_events', [
+            'policy_id' => $policyId,
+            'event' => 'published',
+            'metadata->version_number' => 3,
+        ]);
+    }
+
     public function test_resubmission_creates_a_new_snapshot_without_changing_the_previous_version(): void
     {
         $ownerRole = UserRole::create(['name' => 'user', 'is_admin' => false]);

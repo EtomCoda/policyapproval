@@ -15,8 +15,135 @@ use Illuminate\Validation\ValidationException;
 
 class PolicyWorkflow
 {
+    public function startReview(Policy $policy, User $actor, string $reviewType): PolicyVersion
+    {
+        if ((int) $policy->owner_id !== (int) $actor->id) {
+            throw ValidationException::withMessages([
+                'owner_id' => 'Only the policy owner can start a policy review.',
+            ]);
+        }
+
+        if (!in_array($reviewType, ['scheduled_review', 'early_update'], true)) {
+            throw ValidationException::withMessages([
+                'review_type' => 'Choose a scheduled review or an early update.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($policy, $actor, $reviewType) {
+            $policy = Policy::query()
+                ->with('status')
+                ->lockForUpdate()
+                ->findOrFail($policy->id);
+
+            if (!in_array($policy->status?->slug, ['published', 'review_due'], true)) {
+                throw ValidationException::withMessages([
+                    'status' => 'Only published policies can start a review or early update.',
+                ]);
+            }
+
+            if ($reviewType === 'scheduled_review'
+                && (!$policy->review_date || $policy->review_date->gt(now()->addDays(30)->toDateString()))) {
+                throw ValidationException::withMessages([
+                    'review_type' => 'A scheduled review can only start within 30 days of its review date.',
+                ]);
+            }
+
+            if ($policy->versions()
+                ->whereNotNull('review_type')
+                ->whereNull('submitted_at')
+                ->exists()) {
+                throw ValidationException::withMessages([
+                    'version' => 'An editable policy review version already exists.',
+                ]);
+            }
+
+            $publishedVersion = $policy->publishedVersion;
+            $version = $policy->versions()->create([
+                'version_number' => ((int) $policy->versions()->max('version_number')) + 1,
+                'title' => $publishedVersion?->title ?? $policy->title,
+                'summary' => $publishedVersion?->summary ?? $policy->summary,
+                'content' => $publishedVersion?->content ?? $policy->content,
+                'change_summary' => $reviewType === 'scheduled_review'
+                    ? 'Scheduled policy review'
+                    : 'Early policy update',
+                'review_type' => $reviewType,
+                'based_on_version_id' => $publishedVersion?->id,
+            ]);
+
+            $policy->auditEvents()->create([
+                'actor_id' => $actor->id,
+                'event' => 'review_started',
+                'from_status' => $policy->status?->slug,
+                'to_status' => $policy->status?->slug,
+                'metadata' => [
+                    'review_type' => $reviewType,
+                    'version_number' => $version->version_number,
+                    'based_on_version_id' => $version->based_on_version_id,
+                ],
+            ]);
+
+            return $version->fresh(['basedOnVersion']);
+        });
+    }
+
+    public function updateReviewDraft(Policy $policy, User $actor, array $attributes): PolicyVersion
+    {
+        if ((int) $policy->owner_id !== (int) $actor->id) {
+            throw ValidationException::withMessages([
+                'owner_id' => 'Only the policy owner can edit a policy review version.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($policy, $actor, $attributes) {
+            $policy = Policy::query()
+                ->with('status')
+                ->lockForUpdate()
+                ->findOrFail($policy->id);
+            $status = $policy->status?->slug;
+            $version = $policy->versions()->latest('version_number')->first();
+
+            if ($status === 'revision_requested'
+                && $version?->review_type !== null
+                && $version->submitted_at !== null) {
+                $version = $policy->versions()->create([
+                    'version_number' => ((int) $policy->versions()->max('version_number')) + 1,
+                    'title' => $version->title,
+                    'summary' => $version->summary,
+                    'content' => $version->content,
+                    'change_summary' => 'Revision after review feedback',
+                    'review_type' => $version->review_type,
+                    'based_on_version_id' => $version->id,
+                ]);
+            } elseif (!in_array($status, ['published', 'review_due', 'revision_requested'], true)
+                || $version?->review_type === null
+                || $version->submitted_at !== null) {
+                throw ValidationException::withMessages([
+                    'status' => 'There is no editable published-policy review version.',
+                ]);
+            }
+
+            $version->fill($attributes);
+            $version->save();
+
+            $policy->auditEvents()->create([
+                'actor_id' => $actor->id,
+                'event' => 'review_draft_updated',
+                'from_status' => $status,
+                'to_status' => $status,
+                'metadata' => ['version_number' => $version->version_number],
+            ]);
+
+            return $version->fresh(['basedOnVersion']);
+        });
+    }
+
     public function submit(Policy $policy, User $actor, User $sponsor): Policy
     {
+        if ((int) $policy->owner_id !== (int) $actor->id) {
+            throw ValidationException::withMessages([
+                'owner_id' => 'Only the policy owner can submit a policy.',
+            ]);
+        }
         $this->ensureActorIsNotOwner($policy, $sponsor);
         $this->ensureActorIsPolicyReviewer($sponsor, 'eligible-sponsors');
 
@@ -26,9 +153,42 @@ class PolicyWorkflow
                 ->findOrFail($policy->id);
             $policy->load('status');
 
-            if (!in_array($policy->status?->slug, ['draft', 'revision_requested'], true)) {
+            $status = $policy->status?->slug;
+            $reviewDraft = $policy->versions()
+                ->whereNotNull('review_type')
+                ->whereNull('submitted_at')
+                ->latest('version_number')
+                ->first();
+
+            if ($reviewDraft && in_array($status, [
+                'published',
+                'review_due',
+                'revision_requested',
+            ], true)) {
+                $reviewDraft->update([
+                    'submitted_by' => $actor->id,
+                    'sponsor_id' => $sponsor->id,
+                    'submitted_at' => now(),
+                ]);
+
+                $this->transition(
+                    $policy,
+                    'sponsor_review',
+                    $actor,
+                    'submitted',
+                    [
+                        'version_number' => $reviewDraft->version_number,
+                        'review_type' => $reviewDraft->review_type,
+                        'based_on_version_id' => $reviewDraft->based_on_version_id,
+                    ]
+                );
+
+                return $policy->fresh(['status', 'versions.sponsor', 'owner', 'department', 'category']);
+            }
+
+            if (!in_array($status, ['draft', 'revision_requested'], true)) {
                 throw ValidationException::withMessages([
-                    'status' => 'Only draft or revision-requested policies can be submitted.',
+                    'status' => 'Only a draft, revision-requested policy, or editable review version can be submitted.',
                 ]);
             }
 
@@ -37,6 +197,7 @@ class PolicyWorkflow
             $policy->versions()->create([
                 'version_number' => $versionNumber,
                 'title' => $policy->title,
+                'summary' => $policy->summary,
                 'content' => $policy->content,
                 'submitted_by' => $actor->id,
                 'sponsor_id' => $sponsor->id,
@@ -203,12 +364,19 @@ class PolicyWorkflow
         }
 
         $publishedAt = now();
+        $policy->update([
+            'title' => $currentVersion->title,
+            'summary' => $currentVersion->summary,
+            'content' => $currentVersion->content,
+        ]);
         $currentVersion->update(['published_at' => $publishedAt]);
 
         $this->transition($policy, 'published', $actor, 'published', [
             'effective_date' => $effective->toDateString(),
             'review_date' => $review->toDateString(),
             'version_number' => $currentVersion->version_number,
+            'review_type' => $currentVersion->review_type,
+            'based_on_version_id' => $currentVersion->based_on_version_id,
         ]);
 
         return $policy->fresh(['status', 'versions.approvals', 'owner', 'department', 'category']);

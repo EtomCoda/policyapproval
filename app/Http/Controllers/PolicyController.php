@@ -25,7 +25,14 @@ class PolicyController extends Controller
         $this->authorize('viewAny', Policy::class);
 
         $user = $request->user();
-        $query = Policy::with(['status', 'owner', 'department', 'category', 'currentVersion'])
+        $query = Policy::with([
+            'status',
+            'owner',
+            'department',
+            'category',
+            'currentVersion',
+            'publishedVersion',
+        ])
             ->latest();
 
         $role = $user->userRole?->name;
@@ -134,7 +141,10 @@ class PolicyController extends Controller
                 'department',
                 'category',
                 'versions.sponsor',
+                'versions.basedOnVersion',
                 'versions.approvals.approver',
+                'currentVersion',
+                'publishedVersion',
                 'attachments',
                 'auditEvents.actor',
             ])
@@ -167,6 +177,46 @@ class PolicyController extends Controller
         return response()->json(
             $policy->fresh(['status', 'owner', 'department', 'category', 'versions'])
         );
+    }
+
+    public function startReview(Request $request, Policy $policy)
+    {
+        $this->authorize('startReview', $policy);
+
+        $validated = $request->validate([
+            'review_type' => 'required|in:scheduled_review,early_update',
+        ]);
+
+        $version = $this->workflow->startReview(
+            $policy,
+            $request->user(),
+            $validated['review_type']
+        );
+
+        return response()->json([
+            'policy_uuid' => $policy->uuid,
+            'review_draft' => $version,
+        ], 201);
+    }
+
+    public function updateReviewDraft(Request $request, Policy $policy)
+    {
+        $this->authorize('updateReviewDraft', $policy);
+
+        $validated = $request->validate([
+            'title' => 'sometimes|required|string|max:255',
+            'summary' => 'sometimes|nullable|string',
+            'content' => 'sometimes|nullable|string',
+        ]);
+
+        return response()->json([
+            'policy_uuid' => $policy->uuid,
+            'review_draft' => $this->workflow->updateReviewDraft(
+                $policy,
+                $request->user(),
+                $validated
+            ),
+        ]);
     }
 
     public function dueForReview(Request $request)
@@ -295,18 +345,38 @@ class PolicyController extends Controller
         $this->authorize('view', $policy);
 
         return response()->json([
-            'versions' => $policy->versions()->with(['submitter', 'sponsor', 'approvals.approver'])->get(),
+            'versions' => $policy->versions()->with([
+                'submitter',
+                'sponsor',
+                'basedOnVersion',
+                'approvals.approver',
+            ])->get(),
             'audit_events' => $policy->auditEvents()->with('actor')->get(),
         ]);
     }
 
     public function storeAttachment(Request $request, Policy $policy)
     {
-        $this->authorize('update', $policy);
+        $currentVersion = $policy->currentVersion;
+        if (in_array($policy->status?->slug, [
+            'published',
+            'review_due',
+            'revision_requested',
+        ], true) && $currentVersion?->review_type !== null) {
+            $this->authorize('updateReviewDraft', $policy);
+        } else {
+            $this->authorize('update', $policy);
+        }
 
         $validated = $request->validate([
             'file' => 'required|file|mimes:pdf,doc,docx|max:20480',
         ]);
+
+        if ($policy->status?->slug === 'revision_requested'
+            && $currentVersion?->review_type !== null
+            && $currentVersion->submitted_at !== null) {
+            $this->workflow->updateReviewDraft($policy, $request->user(), []);
+        }
 
         $file = $validated['file'];
         $path = $file->store("policies/{$policy->uuid}", 'private');

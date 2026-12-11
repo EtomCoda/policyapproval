@@ -76,6 +76,13 @@ class Policy extends Model
         return $this->hasOne(PolicyVersion::class)->latestOfMany('version_number');
     }
 
+    public function publishedVersion()
+    {
+        return $this->hasOne(PolicyVersion::class)
+            ->whereNotNull('published_at')
+            ->latestOfMany('version_number');
+    }
+
     public function attachments()
     {
         return $this->hasMany(PolicyAttachment::class);

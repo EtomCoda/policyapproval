@@ -13,8 +13,11 @@ class PolicyVersion extends Model
         'policy_id',
         'version_number',
         'title',
+        'summary',
         'content',
         'change_summary',
+        'review_type',
+        'based_on_version_id',
         'submitted_by',
         'sponsor_id',
         'submitted_at',
@@ -29,6 +32,11 @@ class PolicyVersion extends Model
     public function policy()
     {
         return $this->belongsTo(Policy::class);
+    }
+
+    public function basedOnVersion()
+    {
+        return $this->belongsTo(self::class, 'based_on_version_id');
     }
 
     public function submitter()
