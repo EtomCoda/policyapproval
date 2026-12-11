@@ -60,6 +60,8 @@ return [
 
     'policy_demo_password' => env('POLICY_DEMO_PASSWORD'),
 
+    'policy_review_interval_days' => (int) env('POLICY_REVIEW_INTERVAL_DAYS', 60),
+
     'asset_url' => env('ASSET_URL'),
 
     /*

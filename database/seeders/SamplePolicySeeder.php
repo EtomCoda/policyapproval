@@ -60,8 +60,8 @@ class SamplePolicySeeder extends Seeder
                 'content' => 'Sample policy text for data protection and privacy.',
                 'category_slug' => 'data-protection-privacy',
                 'status_slug' => 'published',
-                'effective_date' => now()->subMonths(2)->toDateString(),
-                'review_date' => now()->addMonths(10)->toDateString(),
+                'effective_date' => now()->toDateString(),
+                'review_date' => now()->addDays(config('app.policy_review_interval_days'))->toDateString(),
             ],
             [
                 'policy_code' => 'DEMO-POL-002',

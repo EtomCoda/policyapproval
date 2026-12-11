@@ -59,6 +59,7 @@ class PolicyWorkflowTest extends TestCase
         $this->seedPolicyStatuses();
 
         Sanctum::actingAs($owner);
+        $expectedReviewDate = now()->addDays(config('app.policy_review_interval_days'))->toDateString();
 
         $createResponse = $this->postJson('/api/policies', [
             'title' => 'Data Retention Policy',
@@ -190,6 +191,10 @@ class PolicyWorkflowTest extends TestCase
         $this->assertNotNull(
             PolicyVersion::where('policy_id', $policyId)->value('published_at')
         );
+        $this->assertDatabaseHas('policies', [
+            'id' => $policyId,
+            'review_date' => $expectedReviewDate,
+        ]);
     }
 
     public function test_resubmission_creates_a_new_snapshot_without_changing_the_previous_version(): void

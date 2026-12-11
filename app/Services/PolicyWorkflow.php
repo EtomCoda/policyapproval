@@ -205,7 +205,9 @@ class PolicyWorkflow
         ?string $reviewDate
     ): Policy {
         $effective = $effectiveDate ? Carbon::parse($effectiveDate) : now();
-        $review = $reviewDate ? Carbon::parse($reviewDate) : $effective->copy()->addYear();
+        $review = $reviewDate
+            ? Carbon::parse($reviewDate)
+            : $effective->copy()->addDays(config('app.policy_review_interval_days'));
 
         $policy->update([
             'effective_date' => $effective->toDateString(),
