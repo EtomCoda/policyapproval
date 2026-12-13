@@ -6,6 +6,7 @@ ENV PORT=10000
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libfreetype6-dev \
         libjpeg62-turbo-dev \
+        libonig-dev \
         libpng-dev \
         libzip-dev \
         unzip \
