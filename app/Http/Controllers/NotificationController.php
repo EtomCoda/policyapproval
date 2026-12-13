@@ -1,13 +1,14 @@
 <?php
 
-namespace App\Http\Controllers\Api;
+namespace App\Http\Controllers;
 
-use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class NotificationController extends Controller
 {
+    // API docs for these endpoints live in app/Swagger/ApiDocumentation.php
+
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();

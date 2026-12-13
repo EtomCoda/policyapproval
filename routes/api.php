@@ -22,6 +22,7 @@ use App\Http\Controllers\DocRoomStatusController;
 use App\Http\Controllers\PolicyController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\MicrosoftController;
+use App\Http\Controllers\NotificationController;
 
 /*
 |--------------------------------------------------------------------------
@@ -156,6 +157,12 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::put('/users/profile', [UserController::class, 'updateProfile']);
 
     Route::post('/auth/logout', [AuthController::class, 'logout']);
+
+    //Routes for Notifications
+    Route::get('/notifications', [NotificationController::class, 'index']);
+    Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
+    Route::patch('/notifications/read-all', [NotificationController::class, 'markAllAsRead']);
+    Route::patch('/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
 
     // Document Room Service Request routes
     Route::get('/docroom/requests', [DocRoomRequestController::class, 'index']);

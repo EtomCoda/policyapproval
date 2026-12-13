@@ -8,14 +8,13 @@ use App\Models\PolicyAuditEvent;
 use App\Models\PolicyStatus;
 use App\Models\PolicyVersion;
 use App\Models\User;
+use App\Services\PolicyNotificationService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class PolicyWorkflow
 {
-    private const MANAGEMENT_APPROVAL_QUORUM = 3;
-
     public function submit(Policy $policy, User $actor, User $sponsor): Policy
     {
         $this->ensureActorIsNotOwner($policy, $sponsor);
@@ -95,20 +94,20 @@ class PolicyWorkflow
 
             $this->recordDecision($policy, $stage, 'approved', $actor, $comments);
 
-            if ($stage === 'management') {
-                $versionId = $policy->versions()->latest('version_number')->value('id');
-                $approvals = PolicyApproval::query()
-                    ->where('policy_version_id', $versionId)
-                    ->where('stage', 'management')
-                    ->where('decision', 'approved')
-                    ->distinct()
-                    ->count('approver_id');
+            // 75% of eligible approvers (same people who get the notification) must approve to move on.
+            $versionId = $policy->versions()->latest('version_number')->value('id');
+            $approvals = PolicyApproval::query()
+                ->where('policy_version_id', $versionId)
+                ->where('stage', $stage)
+                ->where('decision', 'approved')
+                ->distinct()
+                ->count('approver_id');
+            $required = app(PolicyNotificationService::class)->requiredApprovals($policy, $currentSlug);
 
-                if ($approvals < self::MANAGEMENT_APPROVAL_QUORUM) {
-                    $this->recordPendingManagementApproval($policy, $actor, $approvals);
+            if ($approvals < $required) {
+                $this->recordPendingApproval($policy, $actor, $stage, $approvals, $required);
 
-                    return $policy->fresh(['status', 'versions.approvals', 'owner', 'department', 'category']);
-                }
+                return $policy->fresh(['status', 'versions.approvals', 'owner', 'department', 'category']);
             }
 
             $this->transition(
@@ -149,7 +148,7 @@ class PolicyWorkflow
                 default => 'management',
             };
             $this->recordDecision($policy, $stage, 'revision_requested', $actor, $comments);
-            $this->transition($policy, 'revision_requested', $actor, 'revision_requested', ['stage' => $stage]);
+            $this->transition($policy, 'revision_requested', $actor, 'revision_requested', ['stage' => $stage], $comments);
 
             return $policy->fresh(['status', 'versions.approvals', 'owner', 'department', 'category']);
         });
@@ -177,7 +176,7 @@ class PolicyWorkflow
                 default => 'management',
             };
             $this->recordDecision($policy, $stage, 'rejected', $actor, $comments);
-            $this->transition($policy, 'rejected', $actor, 'rejected', ['stage' => $stage]);
+            $this->transition($policy, 'rejected', $actor, 'rejected', ['stage' => $stage], $comments);
 
             return $policy->fresh(['status', 'versions.approvals', 'owner', 'department', 'category']);
         });
@@ -295,10 +294,10 @@ class PolicyWorkflow
     private function ensureActorCanReviewCurrentStage(Policy $policy, User $actor): void
     {
         if ($policy->status?->slug === 'sponsor_review') {
-            $version = $policy->versions()->latest('version_number')->first();
-            if (!$version || (int) $version->sponsor_id !== (int) $actor->id) {
+            $eligible = app(PolicyNotificationService::class)->recipientsForStage($policy, 'sponsor_review');
+            if (! $eligible->contains('id', $actor->id)) {
                 throw ValidationException::withMessages([
-                    'approver_id' => 'Only the sponsor assigned to this policy version may review it.',
+                    'approver_id' => 'Only a sponsor in this policy\'s department may review it.',
                 ]);
             }
         } elseif ($policy->status?->slug === 'assurance_compliance_review') {
@@ -321,18 +320,18 @@ class PolicyWorkflow
         }
     }
 
-    private function recordPendingManagementApproval(Policy $policy, User $actor, int $approvals): void
+    private function recordPendingApproval(Policy $policy, User $actor, string $stage, int $approvals, int $required): void
     {
         PolicyAuditEvent::create([
             'policy_id' => $policy->id,
             'actor_id' => $actor->id,
-            'event' => 'management_approval_recorded',
-            'from_status' => 'management_review',
-            'to_status' => 'management_review',
+            'event' => "{$stage}_approval_recorded",
+            'from_status' => $policy->status?->slug,
+            'to_status' => $policy->status?->slug,
             'metadata' => [
-                'stage' => 'management',
+                'stage' => $stage,
                 'approvals' => $approvals,
-                'required_approvals' => self::MANAGEMENT_APPROVAL_QUORUM,
+                'required_approvals' => $required,
             ],
         ]);
     }
@@ -342,7 +341,8 @@ class PolicyWorkflow
         string $statusSlug,
         User $actor,
         string $event,
-        array $metadata = []
+        array $metadata = [],
+        ?string $comments = null
     ): void {
         $status = PolicyStatus::where('slug', $statusSlug)->firstOrFail();
         $fromStatus = $policy->status?->slug;
@@ -359,5 +359,8 @@ class PolicyWorkflow
         ]);
 
         $policy->setRelation('status', $status);
+
+        // Notifications + emails + reminder tracking for every status change
+        app(PolicyNotificationService::class)->handleTransition($policy, $statusSlug, $actor, $comments);
     }
 }
