@@ -1,9 +1,3 @@
-<?php
-// Redirect to another page
-header("Location: /"); // Use a relative or absolute URL
-exit();
-?>
-
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
