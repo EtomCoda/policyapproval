@@ -509,7 +509,7 @@ class PolicyWorkflowTest extends TestCase
             'id' => $policyId,
             'title' => 'Updated Policy Title',
             'summary' => 'Updated summary.',
-            'content' => 'Proposed updated content.',
+            'content' => 'Revised proposal after sponsor feedback.',
         ]);
         $this->assertDatabaseHas('policy_versions', [
             'policy_id' => $policyId,
