@@ -55,16 +55,6 @@ class User extends Authenticatable
         'email_verified_at' => 'datetime',
     ];
 
-    public function requests()
-    {
-        return $this->hasMany(Request::class);
-    }
-
-    public function categories()
-    {
-        return $this->belongsToMany(Category::class, 'category_user')->withTimestamps();
-    }
-
     public function userRole()
     {
         return $this->belongsTo(UserRole::class, 'user_role_id');

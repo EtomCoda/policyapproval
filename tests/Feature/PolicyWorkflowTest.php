@@ -25,7 +25,7 @@ class PolicyWorkflowTest extends TestCase
     public function test_policy_requires_sponsor_compliance_and_management_approval(): void
     {
         $ownerRole = UserRole::create(['name' => 'user', 'is_admin' => false]);
-        $reviewerRole = UserRole::create(['name' => 'support1', 'is_admin' => false]);
+        $reviewerRole = UserRole::create(['name' => 'reviewer', 'is_admin' => false]);
         $executiveRole = UserRole::create(['name' => 'executive', 'is_admin' => true]);
 
         $owner = User::factory()->create(['user_role_id' => $ownerRole->id]);
@@ -603,7 +603,7 @@ class PolicyWorkflowTest extends TestCase
     public function test_resubmission_creates_a_new_snapshot_without_changing_the_previous_version(): void
     {
         $ownerRole = UserRole::create(['name' => 'user', 'is_admin' => false]);
-        $sponsorRole = UserRole::create(['name' => 'support1', 'is_admin' => false]);
+        $sponsorRole = UserRole::create(['name' => 'reviewer', 'is_admin' => false]);
         $owner = User::factory()->create(['user_role_id' => $ownerRole->id]);
         $sponsor = User::factory()->create(['user_role_id' => $sponsorRole->id]);
         $sponsorGroup = PolicyReviewerGroup::firstOrCreate(
@@ -676,7 +676,7 @@ class PolicyWorkflowTest extends TestCase
 
     public function test_policy_owner_cannot_make_review_decisions_even_with_an_approver_role(): void
     {
-        $reviewerRole = UserRole::create(['name' => 'support1', 'is_admin' => false]);
+        $reviewerRole = UserRole::create(['name' => 'reviewer', 'is_admin' => false]);
         $owner = User::factory()->create(['user_role_id' => $reviewerRole->id]);
         $eligibleSponsor = User::factory()->create(['user_role_id' => $reviewerRole->id]);
         $sponsorGroup = PolicyReviewerGroup::firstOrCreate(

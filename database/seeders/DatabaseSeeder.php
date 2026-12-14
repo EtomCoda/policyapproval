@@ -18,16 +18,9 @@ class DatabaseSeeder extends Seeder
             PolicyStatusSeeder::class,
             PolicyCategorySeeder::class,
             DepartmentsTableSeeder::class,
-            StatusesTableSeeder::class,
             UserRoleSeeder::class,
-            PrioritySeeder::class,
             UserSeeder::class,
             PolicyReviewerGroupSeeder::class,
-            CategorySeeder::class,
-            LocationSeeder::class,
-            FaqSeeder::class,
-            TicketSeeder::class,
-            ResponseSeeder::class,
             SamplePolicySeeder::class,
         ]);
     }

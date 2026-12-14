@@ -2,8 +2,6 @@
 
 namespace App\Providers;
 
-use App\Models\Request;
-use App\Policies\RequestPolicy;
 use App\Models\Policy;
 use App\Policies\PolicyPolicy;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -17,8 +15,6 @@ class AuthServiceProvider extends ServiceProvider
      * @var array<class-string, class-string>
      */
     protected $policies = [
-        // 'App\Models\Model' => 'App\Policies\ModelPolicy',
-        Request::class => RequestPolicy::class,
         Policy::class => PolicyPolicy::class,
     ];
 
@@ -32,7 +28,5 @@ class AuthServiceProvider extends ServiceProvider
         ResetPassword::createUrlUsing(function (object $notifiable, string $token) {
             return config('app.frontend_url')."/password-reset/$token?email={$notifiable->getEmailForPasswordReset()}";
         });
-
-        //
     }
 }

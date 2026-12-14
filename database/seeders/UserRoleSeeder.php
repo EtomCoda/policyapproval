@@ -14,12 +14,12 @@ class UserRoleSeeder extends Seeder
      * @return void
      */public function run()
     {
-        $roles = ['super-admin', 'admin', 'executive', 'support1', 'support2', 'docroom-staff', 'user'];
+        $roles = ['super-admin', 'admin', 'executive', 'user'];
 
         foreach ($roles as $role) {
             UserRole::firstOrCreate(
                 ['name' => $role],
-                ['is_admin' => in_array($role, ['super-admin', 'admin', 'executive', 'support1', 'support2', 'docroom-staff']) ? true : false]
+                ['is_admin' => in_array($role, ['super-admin', 'admin', 'executive']) ? true : false]
             );
         }
     }

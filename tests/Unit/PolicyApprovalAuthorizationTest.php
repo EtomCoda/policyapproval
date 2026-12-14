@@ -27,7 +27,7 @@ class PolicyApprovalAuthorizationTest extends TestCase
         [$owner, $policy] = $this->makeOwnerAndPolicy();
         $reviewer = new User();
         $reviewer->id = 2;
-        $reviewer->setRelation('userRole', new UserRole(['name' => 'support1']));
+        $reviewer->setRelation('userRole', new UserRole(['name' => 'reviewer']));
         $policy->setRelation('currentVersion', new PolicyVersion(['sponsor_id' => $reviewer->id]));
 
         $this->assertFalse((new PolicyPolicy())->approve($owner, $policy));
@@ -42,7 +42,7 @@ class PolicyApprovalAuthorizationTest extends TestCase
         $assignedSponsor->setRelation('userRole', new UserRole(['name' => 'user']));
         $unassignedSponsor = new User();
         $unassignedSponsor->id = 3;
-        $unassignedSponsor->setRelation('userRole', new UserRole(['name' => 'support1']));
+        $unassignedSponsor->setRelation('userRole', new UserRole(['name' => 'reviewer']));
         $policy->setRelation('currentVersion', new PolicyVersion(['sponsor_id' => $assignedSponsor->id]));
 
         $policyPolicy = new PolicyPolicy();
@@ -97,7 +97,7 @@ class PolicyApprovalAuthorizationTest extends TestCase
     {
         $owner = new User();
         $owner->id = 1;
-        $owner->setRelation('userRole', new UserRole(['name' => 'support1']));
+        $owner->setRelation('userRole', new UserRole(['name' => 'reviewer']));
 
         $status = new PolicyStatus(['slug' => 'sponsor_review']);
         $policy = new Policy(['owner_id' => 1]);

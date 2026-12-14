@@ -26,7 +26,7 @@ class UserSeeder extends Seeder
             [
                 'name' => 'Policy Demo Sponsor1',
                 'email' => 'policy-demo-sponsor1@example.test',
-                'role' => 'support1',
+                'role' => 'user',
             ],
             [
                 'name' => 'Policy Demo Sponsor2',
