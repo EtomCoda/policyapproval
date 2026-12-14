@@ -18,3 +18,4 @@ yarn-error.log
 /.vscode
 Ticket-archive.zip
 .env
+.env.testing

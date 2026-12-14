@@ -3327,6 +3327,96 @@
                 }
             ]
         },
+        "/api/notifications": {
+            "get": {
+                "tags": [
+                    "Notifications"
+                ],
+                "summary": "List the authenticated user's notifications; supports unread and per_page filters",
+                "operationId": "getNotifications",
+                "parameters": [
+                    {
+                        "name": "unread",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 15,
+                            "maximum": 100
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated notifications and unread count"
+                    }
+                }
+            }
+        },
+        "/api/notifications/unread-count": {
+            "get": {
+                "tags": [
+                    "Notifications"
+                ],
+                "summary": "Get the authenticated user's unread notification count",
+                "operationId": "getNotificationsUnreadCount",
+                "responses": {
+                    "200": {
+                        "description": "Unread count"
+                    }
+                }
+            }
+        },
+        "/api/notifications/read-all": {
+            "patch": {
+                "tags": [
+                    "Notifications"
+                ],
+                "summary": "Mark all of the authenticated user's notifications as read",
+                "operationId": "patchNotificationsReadAll",
+                "responses": {
+                    "200": {
+                        "description": "Notifications marked as read"
+                    }
+                }
+            }
+        },
+        "/api/notifications/{id}/read": {
+            "patch": {
+                "tags": [
+                    "Notifications"
+                ],
+                "summary": "Mark one of the authenticated user's notifications as read",
+                "operationId": "patchNotificationsByIdRead",
+                "responses": {
+                    "200": {
+                        "description": "Notification marked as read"
+                    },
+                    "404": {
+                        "description": "Notification not found"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                }
+            ]
+        },
         "/api/incidents": {
             "get": {
                 "tags": [
@@ -3887,6 +3977,10 @@
         {
             "name": "Policies",
             "description": "Policies"
+        },
+        {
+            "name": "Notifications",
+            "description": "Notifications"
         },
         {
             "name": "Incidents",

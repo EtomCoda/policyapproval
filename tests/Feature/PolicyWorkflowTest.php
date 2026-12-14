@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Models\PolicyStatus;
 use App\Models\PolicyReviewerGroup;
+use App\Models\PolicyStatus;
 use App\Models\PolicyVersion;
 use App\Models\User;
 use App\Models\UserRole;
@@ -40,25 +40,25 @@ class PolicyWorkflowTest extends TestCase
         $boardMemberFour = User::factory()->create(['user_role_id' => $ownerRole->id]);
         $boardMemberFive = User::factory()->create(['user_role_id' => $ownerRole->id]);
 
-        $assuranceGroup = PolicyReviewerGroup::create([
-            'name' => 'Assurance Reviewers',
-            'slug' => 'assurance',
-        ]);
-        $sponsorGroup = PolicyReviewerGroup::create([
-            'name' => 'Eligible Sponsors',
-            'slug' => 'eligible-sponsors',
-        ]);
-        $managementGroup = PolicyReviewerGroup::create([
-            'name' => 'Management Board',
-            'slug' => 'management',
-        ]);
-        $sponsorGroup->members()->attach([$reviewer->id, $unassignedSponsor->id]);
-        $assuranceGroup->members()->attach([
+        $assuranceGroup = PolicyReviewerGroup::firstOrCreate(
+            ['slug' => 'assurance'],
+            ['name' => 'Assurance Reviewers']
+        );
+        $sponsorGroup = PolicyReviewerGroup::firstOrCreate(
+            ['slug' => 'eligible-sponsors'],
+            ['name' => 'Eligible Sponsors']
+        );
+        $managementGroup = PolicyReviewerGroup::firstOrCreate(
+            ['slug' => 'management'],
+            ['name' => 'Management Board']
+        );
+        $sponsorGroup->members()->syncWithoutDetaching([$reviewer->id]);
+        $assuranceGroup->members()->syncWithoutDetaching([
             $complianceReviewer->id,
             $assuranceReviewerTwo->id,
             $assuranceReviewerThree->id,
         ]);
-        $managementGroup->members()->attach([
+        $managementGroup->members()->syncWithoutDetaching([
             $executive->id,
             $boardMemberTwo->id,
             $boardMemberThree->id,
@@ -94,7 +94,7 @@ class PolicyWorkflowTest extends TestCase
         $policyId = $createResponse->json('id');
 
         $this->assertSame(
-            'POL-' . str_pad((string) $policyId, 5, '0', STR_PAD_LEFT),
+            'POL-'.str_pad((string) $policyId, 5, '0', STR_PAD_LEFT),
             $createResponse->json('policy_code')
         );
         $this->assertDatabaseCount('policy_versions', 0);
@@ -252,16 +252,16 @@ class PolicyWorkflowTest extends TestCase
         $owner = User::factory()->create(['user_role_id' => $ownerRole->id]);
         $sponsor = User::factory()->create(['user_role_id' => $ownerRole->id]);
         $reviewers = User::factory()->count(2)->create(['user_role_id' => $ownerRole->id]);
-        $sponsorGroup = PolicyReviewerGroup::create([
-            'name' => 'Eligible Sponsors',
-            'slug' => 'eligible-sponsors',
-        ]);
-        $sponsorGroup->members()->attach($sponsor);
-        $assuranceGroup = PolicyReviewerGroup::create([
-            'name' => 'Assurance Reviewers',
-            'slug' => 'assurance',
-        ]);
-        $assuranceGroup->members()->attach($reviewers);
+        $sponsorGroup = PolicyReviewerGroup::firstOrCreate(
+            ['slug' => 'eligible-sponsors'],
+            ['name' => 'Eligible Sponsors']
+        );
+        $sponsorGroup->members()->syncWithoutDetaching([$sponsor->id]);
+        $assuranceGroup = PolicyReviewerGroup::firstOrCreate(
+            ['slug' => 'assurance'],
+            ['name' => 'Assurance Reviewers']
+        );
+        $assuranceGroup->members()->syncWithoutDetaching($reviewers->modelKeys());
         $this->seedPolicyStatuses();
 
         Sanctum::actingAs($owner);
@@ -315,16 +315,16 @@ class PolicyWorkflowTest extends TestCase
         $assuranceReviewers = User::factory()->count(3)->create([
             'user_role_id' => $ownerRole->id,
         ]);
-        $sponsorGroup = PolicyReviewerGroup::create([
-            'name' => 'Eligible Sponsors',
-            'slug' => 'eligible-sponsors',
-        ]);
-        $sponsorGroup->members()->attach($sponsor);
-        $assuranceGroup = PolicyReviewerGroup::create([
-            'name' => 'Assurance Reviewers',
-            'slug' => 'assurance',
-        ]);
-        $assuranceGroup->members()->attach($assuranceReviewers);
+        $sponsorGroup = PolicyReviewerGroup::firstOrCreate(
+            ['slug' => 'eligible-sponsors'],
+            ['name' => 'Eligible Sponsors']
+        );
+        $sponsorGroup->members()->syncWithoutDetaching([$sponsor->id]);
+        $assuranceGroup = PolicyReviewerGroup::firstOrCreate(
+            ['slug' => 'assurance'],
+            ['name' => 'Assurance Reviewers']
+        );
+        $assuranceGroup->members()->syncWithoutDetaching($assuranceReviewers->modelKeys());
         $this->seedPolicyStatuses();
 
         Sanctum::actingAs($owner);
@@ -369,16 +369,16 @@ class PolicyWorkflowTest extends TestCase
         $owner = User::factory()->create(['user_role_id' => $ownerRole->id]);
         $sponsor = User::factory()->create(['user_role_id' => $ownerRole->id]);
         $assuranceReviewer = User::factory()->create(['user_role_id' => $ownerRole->id]);
-        $sponsorGroup = PolicyReviewerGroup::create([
-            'name' => 'Eligible Sponsors',
-            'slug' => 'eligible-sponsors',
-        ]);
-        $sponsorGroup->members()->attach($sponsor);
-        $assuranceGroup = PolicyReviewerGroup::create([
-            'name' => 'Assurance Reviewers',
-            'slug' => 'assurance',
-        ]);
-        $assuranceGroup->members()->attach($assuranceReviewer);
+        $sponsorGroup = PolicyReviewerGroup::firstOrCreate(
+            ['slug' => 'eligible-sponsors'],
+            ['name' => 'Eligible Sponsors']
+        );
+        $sponsorGroup->members()->syncWithoutDetaching([$sponsor->id]);
+        $assuranceGroup = PolicyReviewerGroup::firstOrCreate(
+            ['slug' => 'assurance'],
+            ['name' => 'Assurance Reviewers']
+        );
+        $assuranceGroup->members()->syncWithoutDetaching([$assuranceReviewer->id]);
         $this->seedPolicyStatuses();
 
         Sanctum::actingAs($owner);
@@ -451,11 +451,11 @@ class PolicyWorkflowTest extends TestCase
             'assurance' => $assuranceReviewers,
             'management' => $managementReviewers,
         ] as $slug => $members) {
-            $group = PolicyReviewerGroup::create([
-                'name' => str($slug)->headline()->toString(),
-                'slug' => $slug,
-            ]);
-            $group->members()->attach($members);
+            $group = PolicyReviewerGroup::firstOrCreate(
+                ['slug' => $slug],
+                ['name' => str($slug)->headline()->toString()]
+            );
+            $group->members()->syncWithoutDetaching($members->modelKeys());
         }
         $this->seedPolicyStatuses();
 
@@ -606,11 +606,11 @@ class PolicyWorkflowTest extends TestCase
         $sponsorRole = UserRole::create(['name' => 'support1', 'is_admin' => false]);
         $owner = User::factory()->create(['user_role_id' => $ownerRole->id]);
         $sponsor = User::factory()->create(['user_role_id' => $sponsorRole->id]);
-        $sponsorGroup = PolicyReviewerGroup::create([
-            'name' => 'Eligible Sponsors',
-            'slug' => 'eligible-sponsors',
-        ]);
-        $sponsorGroup->members()->attach($sponsor);
+        $sponsorGroup = PolicyReviewerGroup::firstOrCreate(
+            ['slug' => 'eligible-sponsors'],
+            ['name' => 'Eligible Sponsors']
+        );
+        $sponsorGroup->members()->syncWithoutDetaching([$sponsor->id]);
         $this->seedPolicyStatuses();
 
         Sanctum::actingAs($owner);
@@ -679,11 +679,11 @@ class PolicyWorkflowTest extends TestCase
         $reviewerRole = UserRole::create(['name' => 'support1', 'is_admin' => false]);
         $owner = User::factory()->create(['user_role_id' => $reviewerRole->id]);
         $eligibleSponsor = User::factory()->create(['user_role_id' => $reviewerRole->id]);
-        $sponsorGroup = PolicyReviewerGroup::create([
-            'name' => 'Eligible Sponsors',
-            'slug' => 'eligible-sponsors',
-        ]);
-        $sponsorGroup->members()->attach($eligibleSponsor);
+        $sponsorGroup = PolicyReviewerGroup::firstOrCreate(
+            ['slug' => 'eligible-sponsors'],
+            ['name' => 'Eligible Sponsors']
+        );
+        $sponsorGroup->members()->syncWithoutDetaching([$eligibleSponsor->id]);
         $this->seedPolicyStatuses();
 
         Sanctum::actingAs($owner);
