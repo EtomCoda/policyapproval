@@ -23,7 +23,7 @@ class UserRoleSeeder extends Seeder
             'admin' => true,
             'user' => false,
             'assurance' => false,
-            'eligible-sponsors' => false,
+            'sponsor' => false,
             'management' => false,
         ];
 

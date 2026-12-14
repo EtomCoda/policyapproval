@@ -288,14 +288,14 @@
           }
         },
         {
-          "name": "02 - Find eligible sponsor",
+          "name": "02 - Find sponsor",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Eligible sponsors are returned', function () {",
+                  "pm.test('Sponsors are returned', function () {",
                   "  pm.response.to.have.status(200);",
                   "});",
                   "const sponsors = pm.response.json();",

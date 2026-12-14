@@ -27,7 +27,7 @@ class SamplePolicySeeder extends Seeder
             throw new \RuntimeException('Seed the policy demo owner or an existing demo policy before sample policies.');
         }
 
-        $sponsor = $this->usersWithRole('eligible-sponsors')->firstOrFail();
+        $sponsor = $this->usersWithRole('sponsor')->firstOrFail();
         $assuranceReviewers = $this->usersWithRole('assurance')->get();
         $managementMembers = $this->usersWithRole('management')->get();
         if ($assuranceReviewers->count() < 2 || $managementMembers->count() < 3) {

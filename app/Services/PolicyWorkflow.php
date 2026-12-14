@@ -144,7 +144,7 @@ class PolicyWorkflow
             ]);
         }
         $this->ensureActorIsNotOwner($policy, $sponsor);
-        $this->ensureActorIsPolicyReviewer($sponsor, 'eligible-sponsors');
+        $this->ensureActorIsPolicyReviewer($sponsor, 'sponsor');
 
         return DB::transaction(function () use ($policy, $actor, $sponsor) {
             $policy = Policy::query()

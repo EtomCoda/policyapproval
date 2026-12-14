@@ -26,7 +26,7 @@ class PolicyApprovalAuthorizationTest extends TestCase
         [$owner, $policy] = $this->makeOwnerAndPolicy();
         $reviewer = new User();
         $reviewer->id = 2;
-        $reviewer->setRelation('userRole', new UserRole(['name' => 'eligible-sponsors']));
+        $reviewer->setRelation('userRole', new UserRole(['name' => 'sponsor']));
         $policy->setRelation('currentVersion', new PolicyVersion(['sponsor_id' => $reviewer->id]));
 
         $this->assertFalse((new PolicyPolicy())->approve($owner, $policy));

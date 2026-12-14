@@ -248,7 +248,7 @@ class PolicyController extends Controller
         $this->authorize('viewAny', Policy::class);
 
         $sponsors = User::query()
-            ->whereHas('userRole', fn ($query) => $query->where('name', 'eligible-sponsors'))
+            ->whereHas('userRole', fn ($query) => $query->where('name', 'sponsor'))
             ->select('users.id', 'users.name', 'users.email')
             ->orderBy('users.name')
             ->get();

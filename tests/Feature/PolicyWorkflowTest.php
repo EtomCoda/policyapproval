@@ -24,7 +24,7 @@ class PolicyWorkflowTest extends TestCase
     public function test_policy_requires_sponsor_compliance_and_management_approval(): void
     {
         $ownerRole = $this->role('user');
-        $sponsorRole = $this->role('eligible-sponsors');
+        $sponsorRole = $this->role('sponsor');
         $assuranceRole = $this->role('assurance');
         $managementRole = $this->role('management');
 
@@ -223,7 +223,7 @@ class PolicyWorkflowTest extends TestCase
     public function test_small_assurance_groups_require_two_votes_unless_they_have_one_member(): void
     {
         $ownerRole = $this->role('user');
-        $sponsorRole = $this->role('eligible-sponsors');
+        $sponsorRole = $this->role('sponsor');
         $assuranceRole = $this->role('assurance');
 
         $owner = User::factory()->create(['user_role_id' => $ownerRole->id]);
@@ -278,7 +278,7 @@ class PolicyWorkflowTest extends TestCase
     public function test_assurance_rejection_requires_the_group_vote_threshold(): void
     {
         $ownerRole = $this->role('user');
-        $sponsorRole = $this->role('eligible-sponsors');
+        $sponsorRole = $this->role('sponsor');
         $assuranceRole = $this->role('assurance');
 
         $owner = User::factory()->create(['user_role_id' => $ownerRole->id]);
@@ -328,7 +328,7 @@ class PolicyWorkflowTest extends TestCase
     public function test_assurance_revision_request_is_available_again_for_a_resubmitted_version(): void
     {
         $ownerRole = $this->role('user');
-        $sponsorRole = $this->role('eligible-sponsors');
+        $sponsorRole = $this->role('sponsor');
         $assuranceRole = $this->role('assurance');
 
         $owner = User::factory()->create(['user_role_id' => $ownerRole->id]);
@@ -397,7 +397,7 @@ class PolicyWorkflowTest extends TestCase
     public function test_published_policy_early_update_is_reviewed_as_a_new_version(): void
     {
         $ownerRole = $this->role('user');
-        $sponsorRole = $this->role('eligible-sponsors');
+        $sponsorRole = $this->role('sponsor');
         $assuranceRole = $this->role('assurance');
         $managementRole = $this->role('management');
 
@@ -552,7 +552,7 @@ class PolicyWorkflowTest extends TestCase
     public function test_resubmission_creates_a_new_snapshot_without_changing_the_previous_version(): void
     {
         $ownerRole = $this->role('user');
-        $sponsorRole = $this->role('eligible-sponsors');
+        $sponsorRole = $this->role('sponsor');
         $owner = User::factory()->create(['user_role_id' => $ownerRole->id]);
         $sponsor = User::factory()->create(['user_role_id' => $sponsorRole->id]);
 
@@ -622,7 +622,7 @@ class PolicyWorkflowTest extends TestCase
     public function test_policy_owner_cannot_make_review_decisions_even_with_an_approver_role(): void
     {
         $reviewerRole = $this->role('assurance');
-        $sponsorRole = $this->role('eligible-sponsors');
+        $sponsorRole = $this->role('sponsor');
         $owner = User::factory()->create(['user_role_id' => $reviewerRole->id]);
         $eligibleSponsor = User::factory()->create(['user_role_id' => $sponsorRole->id]);
 

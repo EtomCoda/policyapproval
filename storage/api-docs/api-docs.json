@@ -1022,7 +1022,7 @@
                 "tags": [
                     "Policies"
                 ],
-                "summary": "Submit a new or revised policy version, including a published-policy review draft, and assign an eligible sponsor",
+                "summary": "Submit a new or revised policy version, including a published-policy review draft, and assign a sponsor",
                 "operationId": "postPoliciesByPolicySubmit",
                 "requestBody": {
                     "required": true,
@@ -1034,7 +1034,7 @@
                                 ],
                                 "properties": {
                                     "sponsor_id": {
-                                        "description": "User ID from the Eligible Sponsors policy group",
+                                        "description": "User ID of a user with the sponsor role",
                                         "type": "integer"
                                     }
                                 },
