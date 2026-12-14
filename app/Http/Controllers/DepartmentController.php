@@ -13,20 +13,6 @@ class DepartmentController extends Controller
      * @return \Illuminate\Http\Response
      */
 
-    /**
-     * @OA\Get(
-     *     path="/api/departments",
-     *     tags={"Departments"},
-     *     summary="Get list of departments",
-     *     description="Returns all departments",
-     *     security={},
-     *     @OA\Response(
-     *         response=200,
-     *         description="Successful operation"
-     *     )
-     * )
-     */
-
     public function index()
     {
         //
