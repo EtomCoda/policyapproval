@@ -285,7 +285,14 @@ class PolicyWorkflow
             }
 
             $this->recordDecision($policy, $stage, 'revision_requested', $actor, $comments);
-            $this->transition($policy, 'revision_requested', $actor, 'revision_requested', ['stage' => $stage]);
+            $this->transition(
+                $policy,
+                'revision_requested',
+                $actor,
+                'revision_requested',
+                ['stage' => $stage],
+                $comments
+            );
 
             return $policy->fresh(['status', 'versions.approvals', 'owner', 'department', 'category']);
         });
@@ -318,7 +325,8 @@ class PolicyWorkflow
                 'rejected',
                 $actor,
                 'rejected',
-                array_merge(['stage' => $stage], $voteCounts ?? [])
+                array_merge(['stage' => $stage], $voteCounts ?? []),
+                $comments
             );
 
             return $policy->fresh(['status', 'versions.approvals', 'owner', 'department', 'category']);
@@ -555,7 +563,8 @@ class PolicyWorkflow
         string $statusSlug,
         User $actor,
         string $event,
-        array $metadata = []
+        array $metadata = [],
+        ?string $comments = null
     ): void {
         $status = PolicyStatus::where('slug', $statusSlug)->firstOrFail();
         $fromStatus = $policy->status?->slug;
@@ -572,5 +581,6 @@ class PolicyWorkflow
         ]);
 
         $policy->setRelation('status', $status);
+        app(PolicyNotificationService::class)->handleTransition($policy, $statusSlug, $actor, $comments);
     }
 }

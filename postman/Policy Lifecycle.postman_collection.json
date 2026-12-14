@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "91df3352-c6f4-4f20-9db4-1e9d00ca8a18",
     "name": "Policy Lifecycle",
-    "description": "End-to-end policy workflow using the seeded policy demo users. Configure POLICY_DEMO_PASSWORD in a local development .env, run php artisan db:seed, and set policyDemoPassword below to the same value. Login requests save their token to accessToken so running any one login switches the collection authorization. The workflow creates a policy, requests a revision, resubmits version 2, gets sponsor and assurance approval, records three management approvals (the third automatically publishes), then archives the policy. Import and run the Lifecycle folder in order. Never use these shared demo credentials in production.",
+    "description": "End-to-end policy lifecycle using seeded policy demo users. Configure policyDemoPassword, run php artisan db:seed, then run the Lifecycle folder in order. It covers initial policy creation, revision, sponsor/assurance/management voting, publication, an existing-policy scheduled or early review cycle, replacement publication, history, and final archive.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -21,14 +21,13 @@
       "script": {
         "type": "text/javascript",
         "exec": [
-          "if (pm.request.name.indexOf('Login - ') === 0) {",
+          "if ((pm.request.url.getPath() || '').endsWith('/auth/login')) {",
           "  pm.test('Login succeeds and returns an access token', function () {",
           "    pm.response.to.have.status(200);",
           "    pm.expect(pm.response.json().token).to.be.a('string').and.not.empty;",
           "  });",
           "  if (pm.response.code === 200) {",
-          "    const body = pm.response.json();",
-          "    pm.collectionVariables.set('accessToken', body.token);",
+          "    pm.collectionVariables.set('accessToken', pm.response.json().token);",
           "  }",
           "}"
         ]
@@ -58,6 +57,21 @@
     },
     {
       "key": "sponsorId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "reviewIntervalDays",
+      "value": "60",
+      "type": "string"
+    },
+    {
+      "key": "policyReviewRequestType",
+      "value": "early_update",
+      "type": "string"
+    },
+    {
+      "key": "scheduledReviewVersionNumber",
       "value": "",
       "type": "string"
     }
@@ -135,6 +149,38 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"policy-demo-compliance@example.test\",\n  \"password\": \"{{policyDemoPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Login - Assurance reviewer 2",
+          "request": {
+            "method": "POST",
+            "auth": { "type": "noauth" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"policy-demo-assurance-2@example.test\",\n  \"password\": \"{{policyDemoPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Login - Assurance reviewer 3",
+          "request": {
+            "method": "POST",
+            "auth": { "type": "noauth" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"policy-demo-assurance-3@example.test\",\n  \"password\": \"{{policyDemoPassword}}\"\n}"
             },
             "url": "{{baseUrl}}/auth/login"
           }
@@ -590,9 +636,9 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Policy advances to management review', function () {",
+                  "pm.test('First assurance approval reaches the 3-person group threshold toward 2 votes', function () {",
                   "  pm.response.to.have.status(200);",
-                  "  pm.expect(pm.response.json().status.slug).to.eql('management_review');",
+                  "  pm.expect(pm.response.json().status.slug).to.eql('assurance_compliance_review');",
                   "});"
                 ]
               }
@@ -618,7 +664,66 @@
           }
         },
         {
-          "name": "14 - Login as management member 1 (Executive)",
+          "name": "14 - Login as second assurance reviewer",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"policy-demo-assurance-2@example.test\", \"password\": \"{{policyDemoPassword}}\"}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "15 - Assurance approval 2 of 2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Assurance vote threshold advances only after two approvals', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().status.slug).to.eql('management_review');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"comments\": \"Second assurance/compliance approval; threshold reached.\"}"
+            },
+            "url": "{{baseUrl}}/policies/{{policyUuid}}/approve"
+          }
+        },
+        {
+          "name": "16 - Login as management member 1 (Executive)",
           "request": {
             "method": "POST",
             "auth": {
@@ -642,7 +747,7 @@
           }
         },
         {
-          "name": "15 - Management approval 1 of 3",
+          "name": "17 - Management approval 1 of 3",
           "event": [
             {
               "listen": "test",
@@ -677,7 +782,7 @@
           }
         },
         {
-          "name": "16 - Login as management member 2",
+          "name": "18 - Login as management member 2",
           "request": {
             "method": "POST",
             "auth": {
@@ -701,7 +806,7 @@
           }
         },
         {
-          "name": "17 - Management approval 2 of 3",
+          "name": "19 - Management approval 2 of 3",
           "event": [
             {
               "listen": "test",
@@ -736,7 +841,7 @@
           }
         },
         {
-          "name": "18 - Login as management member 3",
+          "name": "20 - Login as management member 3",
           "request": {
             "method": "POST",
             "auth": {
@@ -760,7 +865,7 @@
           }
         },
         {
-          "name": "19 - Management approval 3 of 3 (publishes)",
+          "name": "21 - Management approval 3 of 3 (publishes)",
           "event": [
             {
               "listen": "test",
@@ -797,7 +902,7 @@
           }
         },
         {
-          "name": "20 - Read policy history",
+          "name": "22 - Read policy history",
           "event": [
             {
               "listen": "test",
@@ -828,7 +933,543 @@
           }
         },
         {
-          "name": "21 - Login as executive to archive",
+          "name": "23 - Policy owner reads due-for-review policies",
+          "description": "In production this includes published policies within 30 days of review. early_update is used here so the collection can run immediately; change policyReviewRequestType to scheduled_review within the review window.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Due-for-review endpoint succeeds', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/policies/due-for-review"
+          }
+        },
+        {
+          "name": "24 - Login as owner for the published-policy review",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"policy-demo-owner@example.test\", \"password\": \"{{policyDemoPassword}}\"}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "25 - Start existing-policy review cycle",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/policies/{{policyUuid}}/start-review",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"review_type\": \"{{policyReviewRequestType}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('A new review draft is created for the published policy', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.review_draft.review_type).to.be.oneOf(['scheduled_review', 'early_update']);",
+                  "  pm.expect(body.review_draft.based_on_version_id).to.exist;",
+                  "  pm.collectionVariables.set('scheduledReviewVersionNumber', body.review_draft.version_number);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "26 - Update the existing-policy review draft",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/policies/{{policyUuid}}/review-draft",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": \"Postman Policy Lifecycle Test - Scheduled Review\", \"summary\": \"The published policy has been reviewed and updated for a replacement publication.\", \"content\": \"Replacement version: scheduled review update for the existing published policy.\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Review draft is updated without changing the live policy', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().review_draft.review_type).to.be.oneOf(['scheduled_review', 'early_update']);",
+                  "  pm.expect(pm.response.json().review_draft.content).to.include('Replacement version');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "27 - Submit existing-policy replacement for sponsor review",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/policies/{{policyUuid}}/submit",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"sponsor_id\": \"{{sponsorId}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Replacement enters the standard sponsor stage', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().status.slug).to.eql('sponsor_review');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "28 - Login as assigned sponsor for review cycle",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"policy-demo-sponsor1@example.test\", \"password\": \"{{policyDemoPassword}}\"}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "29 - Sponsor approves replacement",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/policies/{{policyUuid}}/approve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"comments\": \"Scheduled review replacement approved by sponsor.\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Replacement advances to assurance', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().status.slug).to.eql('assurance_compliance_review'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "30 - Login as assurance reviewer for review cycle",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"policy-demo-compliance@example.test\", \"password\": \"{{policyDemoPassword}}\"}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "31 - Assurance approves replacement",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/policies/{{policyUuid}}/approve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"comments\": \"Scheduled review replacement approved by assurance/compliance.\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('First replacement assurance approval remains in assurance review', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().status.slug).to.eql('assurance_compliance_review');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "32 - Login as second assurance reviewer for replacement",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"policy-demo-assurance-2@example.test\", \"password\": \"{{policyDemoPassword}}\"}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "33 - Replacement assurance approval 2 of 2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Assurance vote threshold advances only after two approvals', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().status.slug).to.eql('management_review');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"comments\": \"Second assurance/compliance approval for replacement; threshold reached.\"}"
+            },
+            "url": "{{baseUrl}}/policies/{{policyUuid}}/approve"
+          }
+        },
+        {
+          "name": "34 - Login as management member 1 for replacement",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"policy-demo-executive@example.test\", \"password\": \"{{policyDemoPassword}}\"}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "35 - Replacement management approval 1 of 3",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/policies/{{policyUuid}}/approve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"comments\": \"Replacement management approval 1 of 3.\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Replacement remains in management review', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().status.slug).to.eql('management_review'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "36 - Login as management member 2 for replacement",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"policy-demo-board-2@example.test\", \"password\": \"{{policyDemoPassword}}\"}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "37 - Replacement management approval 2 of 3",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/policies/{{policyUuid}}/approve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"comments\": \"Replacement management approval 2 of 3.\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Replacement remains in management review', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().status.slug).to.eql('management_review'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "38 - Login as management member 3 for replacement",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"policy-demo-board-3@example.test\", \"password\": \"{{policyDemoPassword}}\"}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "39 - Replacement management approval 3 of 3 publishes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/policies/{{policyUuid}}/approve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"comments\": \"Replacement management approval 3 of 3; publish the reviewed policy.\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Replacement is published and retains version lineage', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const policy = pm.response.json();",
+                  "  pm.expect(policy.status.slug).to.eql('published');",
+                  "  pm.expect(policy.effective_date).to.exist;",
+                  "  pm.expect(policy.review_date).to.exist;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "40 - Read reviewed-policy history",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/policies/{{policyUuid}}/history"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('History contains the replacement review version', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const history = pm.response.json();",
+                  "  pm.expect(history.versions.length).to.be.at.least(3);",
+                  "  pm.expect(history.versions.some((version) => version.review_type === 'scheduled_review' || version.review_type === 'early_update')).to.eql(true);",
+                  "  pm.expect(history.audit_events.length).to.be.greaterThan(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "41 - Login as executive to archive",
           "request": {
             "method": "POST",
             "auth": {
@@ -852,7 +1493,7 @@
           }
         },
         {
-          "name": "22 - Archive policy",
+          "name": "42 - Archive policy",
           "event": [
             {
               "listen": "test",
@@ -879,7 +1520,7 @@
           }
         },
         {
-          "name": "23 - Confirm archived policy and history",
+          "name": "43 - Confirm archived policy and history",
           "event": [
             {
               "listen": "test",
@@ -888,7 +1529,7 @@
                 "exec": [
                   "pm.test('Archived policy history remains available', function () {",
                   "  pm.response.to.have.status(200);",
-                  "  pm.expect(pm.response.json().versions.length).to.eql(2);",
+                  "  pm.expect(pm.response.json().versions.length).to.be.at.least(3);",
                   "  pm.expect(pm.response.json().audit_events.some((event) => event.to_status === 'archived')).to.eql(true);",
                   "});"
                 ]
@@ -904,6 +1545,144 @@
               }
             ],
             "url": "{{baseUrl}}/policies/{{policyUuid}}/history"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Notifications",
+      "description": "Notification API checks. Run the login request first, then list/count/filter and read-state requests for the authenticated user.",
+      "item": [
+        {
+          "name": "Login as assurance reviewer for notifications",
+          "request": {
+            "method": "POST",
+            "auth": { "type": "noauth" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"policy-demo-compliance@example.test\",\n  \"password\": \"{{policyDemoPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "List notifications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Notifications are returned with pagination metadata', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.data).to.be.an('array');",
+                  "  pm.expect(body.meta).to.have.property('unread_count');",
+                  "});",
+                  "const notifications = pm.response.json().data || [];",
+                  "if (notifications.length > 0) pm.collectionVariables.set('notificationId', notifications[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [ { "key": "Accept", "value": "application/json" } ],
+            "url": "{{baseUrl}}/notifications?per_page=15"
+          }
+        },
+        {
+          "name": "Get unread notification count",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Unread count is returned', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json()).to.have.property('unread_count');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [ { "key": "Accept", "value": "application/json" } ],
+            "url": "{{baseUrl}}/notifications/unread-count"
+          }
+        },
+        {
+          "name": "List unread notifications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Unread notifications filter is returned', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.data).to.be.an('array');",
+                  "  body.data.forEach((notification) => pm.expect(notification.is_read).to.eql(false));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [ { "key": "Accept", "value": "application/json" } ],
+            "url": "{{baseUrl}}/notifications?unread=true&per_page=15"
+          }
+        },
+        {
+          "name": "Mark first notification as read",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('A notification can be marked as read', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json()).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [ { "key": "Accept", "value": "application/json" } ],
+            "url": "{{baseUrl}}/notifications/{{notificationId}}/read"
+          }
+        },
+        {
+          "name": "Mark all notifications as read",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('All notifications can be marked as read', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json()).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [ { "key": "Accept", "value": "application/json" } ],
+            "url": "{{baseUrl}}/notifications/read-all"
           }
         }
       ]

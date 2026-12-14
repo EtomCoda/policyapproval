@@ -19,6 +19,7 @@ use App\Http\Controllers\IncidentController;
 use App\Http\Controllers\AnalysisController;
 use App\Http\Controllers\DocRoomRequestController;
 use App\Http\Controllers\DocRoomStatusController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PolicyController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\MicrosoftController;
@@ -100,6 +101,11 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::get('/policies/{policy}/history', [PolicyController::class, 'history']);
     Route::post('/policies/{policy}/attachments', [PolicyController::class, 'storeAttachment']);
     Route::get('/policies/{policy}/attachments/{attachment}/download', [PolicyController::class, 'downloadAttachment']);
+
+    Route::get('/notifications', [NotificationController::class, 'index']);
+    Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
+    Route::patch('/notifications/read-all', [NotificationController::class, 'markAllAsRead']);
+    Route::patch('/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
 
     //Routes for Tickets
     //Route::apiResource('tickets', TicketController::class);
