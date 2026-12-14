@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\Policy;
 use App\Models\PolicyApproval;
 use App\Models\PolicyAuditEvent;
-use App\Models\PolicyReviewerGroup;
 use App\Models\PolicyStatus;
 use App\Models\PolicyVersion;
 use App\Models\User;
@@ -467,15 +466,11 @@ class PolicyWorkflow
         }
     }
 
-    private function ensureActorIsPolicyReviewer(User $actor, string $groupSlug): void
+    private function ensureActorIsPolicyReviewer(User $actor, string $roleSlug): void
     {
-        $isReviewer = $actor->relationLoaded('policyReviewerGroups')
-            ? $actor->policyReviewerGroups->contains('slug', $groupSlug)
-            : $actor->policyReviewerGroups()->where('slug', $groupSlug)->exists();
-
-        if (!$isReviewer) {
+        if (!$actor->hasRole($roleSlug)) {
             throw ValidationException::withMessages([
-                'approver_id' => 'You are not a member of the assigned policy reviewer group.',
+                'approver_id' => 'You do not have the user role required for this policy stage.',
             ]);
         }
     }
@@ -509,10 +504,8 @@ class PolicyWorkflow
     private function groupVoteCounts(Policy $policy, string $stage, string $groupSlug): array
     {
         $versionId = $policy->versions()->latest('version_number')->value('id');
-        $groupSize = PolicyReviewerGroup::query()
-            ->where('slug', $groupSlug)
-            ->firstOrFail()
-            ->members()
+        $groupSize = User::query()
+            ->whereHas('userRole', fn ($query) => $query->where('name', $groupSlug))
             ->count();
         $requiredVotes = $groupSize <= 1
             ? 1

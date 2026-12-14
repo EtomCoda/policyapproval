@@ -2,25 +2,41 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
-use Illuminate\Database\Seeder;
+use App\Models\User;
 use App\Models\UserRole;
+use Illuminate\Database\Seeder;
 
 class UserRoleSeeder extends Seeder
 {
     /**
      * Run the database seeds.
      *
+     * The policy review stages are user roles now, so every role the workflow
+     * checks for is seeded here.
+     *
      * @return void
-     */public function run()
+     */
+    public function run()
     {
-        $roles = ['super-admin', 'admin', 'executive', 'user'];
+        $roles = [
+            'super-admin' => true,
+            'admin' => true,
+            'user' => false,
+            'assurance' => false,
+            'eligible-sponsors' => false,
+            'management' => false,
+        ];
 
-        foreach ($roles as $role) {
+        foreach ($roles as $role => $isAdmin) {
             UserRole::firstOrCreate(
                 ['name' => $role],
-                ['is_admin' => in_array($role, ['super-admin', 'admin', 'executive']) ? true : false]
+                ['is_admin' => $isAdmin]
             );
         }
+
+        // Drop roles that the policy system no longer uses.
+        UserRole::whereIn('name', ['executive', 'support1', 'support2', 'docroom-staff', 'compliance'])
+            ->whereDoesntHave('users')
+            ->delete();
     }
 }

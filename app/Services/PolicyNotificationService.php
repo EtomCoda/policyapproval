@@ -168,10 +168,10 @@ class PolicyNotificationService
         return $sponsor ? collect([$sponsor]) : collect();
     }
 
-    private function reviewers(string $groupSlug): Collection
+    private function reviewers(string $roleSlug): Collection
     {
         return User::query()
-            ->whereHas('policyReviewerGroups', fn ($query) => $query->where('slug', $groupSlug))
+            ->whereHas('userRole', fn ($query) => $query->where('name', $roleSlug))
             ->get();
     }
 

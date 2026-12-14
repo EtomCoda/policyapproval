@@ -35,15 +35,20 @@ class User extends Authenticatable
         'remember_token',
     ];
 
-    // Optional: Add helper methods for role checks
+    // Role helpers. The role name lives in the related user_roles row.
+    public function hasRole(string ...$names): bool
+    {
+        return in_array($this->userRole?->name, $names, true);
+    }
+
     public function isAdmin()
     {
-        return $this->role === 'admin';
+        return $this->hasRole('admin', 'super-admin');
     }
 
     public function isSuperAdmin()
     {
-        return $this->role === 'super-admin';
+        return $this->hasRole('super-admin');
     }
 
     /**
@@ -65,9 +70,5 @@ class User extends Authenticatable
         return $this->belongsTo(Department::class);
     }
 
-    public function policyReviewerGroups()
-    {
-        return $this->belongsToMany(PolicyReviewerGroup::class, 'policy_reviewer_group_user')
-            ->withTimestamps();
-    }
+
 }

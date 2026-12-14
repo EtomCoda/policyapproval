@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\PolicyReviewerGroup;
 use App\Models\PolicyStatus;
 use App\Models\PolicyVersion;
 use App\Models\User;
@@ -24,47 +23,22 @@ class PolicyWorkflowTest extends TestCase
 
     public function test_policy_requires_sponsor_compliance_and_management_approval(): void
     {
-        $ownerRole = UserRole::create(['name' => 'user', 'is_admin' => false]);
-        $reviewerRole = UserRole::create(['name' => 'reviewer', 'is_admin' => false]);
-        $executiveRole = UserRole::create(['name' => 'executive', 'is_admin' => true]);
+        $ownerRole = $this->role('user');
+        $sponsorRole = $this->role('eligible-sponsors');
+        $assuranceRole = $this->role('assurance');
+        $managementRole = $this->role('management');
 
         $owner = User::factory()->create(['user_role_id' => $ownerRole->id]);
-        $reviewer = User::factory()->create(['user_role_id' => $reviewerRole->id]);
+        $reviewer = User::factory()->create(['user_role_id' => $sponsorRole->id]);
         $unassignedSponsor = User::factory()->create(['user_role_id' => $ownerRole->id]);
-        $complianceReviewer = User::factory()->create(['user_role_id' => $ownerRole->id]);
-        $assuranceReviewerTwo = User::factory()->create(['user_role_id' => $ownerRole->id]);
-        $assuranceReviewerThree = User::factory()->create(['user_role_id' => $ownerRole->id]);
-        $executive = User::factory()->create(['user_role_id' => $executiveRole->id]);
-        $boardMemberTwo = User::factory()->create(['user_role_id' => $ownerRole->id]);
-        $boardMemberThree = User::factory()->create(['user_role_id' => $ownerRole->id]);
-        $boardMemberFour = User::factory()->create(['user_role_id' => $ownerRole->id]);
-        $boardMemberFive = User::factory()->create(['user_role_id' => $ownerRole->id]);
-
-        $assuranceGroup = PolicyReviewerGroup::firstOrCreate(
-            ['slug' => 'assurance'],
-            ['name' => 'Assurance Reviewers']
-        );
-        $sponsorGroup = PolicyReviewerGroup::firstOrCreate(
-            ['slug' => 'eligible-sponsors'],
-            ['name' => 'Eligible Sponsors']
-        );
-        $managementGroup = PolicyReviewerGroup::firstOrCreate(
-            ['slug' => 'management'],
-            ['name' => 'Management Board']
-        );
-        $sponsorGroup->members()->syncWithoutDetaching([$reviewer->id]);
-        $assuranceGroup->members()->syncWithoutDetaching([
-            $complianceReviewer->id,
-            $assuranceReviewerTwo->id,
-            $assuranceReviewerThree->id,
-        ]);
-        $managementGroup->members()->syncWithoutDetaching([
-            $executive->id,
-            $boardMemberTwo->id,
-            $boardMemberThree->id,
-            $boardMemberFour->id,
-            $boardMemberFive->id,
-        ]);
+        $complianceReviewer = User::factory()->create(['user_role_id' => $assuranceRole->id]);
+        $assuranceReviewerTwo = User::factory()->create(['user_role_id' => $assuranceRole->id]);
+        $assuranceReviewerThree = User::factory()->create(['user_role_id' => $assuranceRole->id]);
+        $executive = User::factory()->create(['user_role_id' => $managementRole->id]);
+        $boardMemberTwo = User::factory()->create(['user_role_id' => $managementRole->id]);
+        $boardMemberThree = User::factory()->create(['user_role_id' => $managementRole->id]);
+        $boardMemberFour = User::factory()->create(['user_role_id' => $managementRole->id]);
+        $boardMemberFive = User::factory()->create(['user_role_id' => $managementRole->id]);
 
         $this->seedPolicyStatuses();
 
@@ -248,20 +222,14 @@ class PolicyWorkflowTest extends TestCase
 
     public function test_small_assurance_groups_require_two_votes_unless_they_have_one_member(): void
     {
-        $ownerRole = UserRole::create(['name' => 'user', 'is_admin' => false]);
+        $ownerRole = $this->role('user');
+        $sponsorRole = $this->role('eligible-sponsors');
+        $assuranceRole = $this->role('assurance');
+
         $owner = User::factory()->create(['user_role_id' => $ownerRole->id]);
-        $sponsor = User::factory()->create(['user_role_id' => $ownerRole->id]);
-        $reviewers = User::factory()->count(2)->create(['user_role_id' => $ownerRole->id]);
-        $sponsorGroup = PolicyReviewerGroup::firstOrCreate(
-            ['slug' => 'eligible-sponsors'],
-            ['name' => 'Eligible Sponsors']
-        );
-        $sponsorGroup->members()->syncWithoutDetaching([$sponsor->id]);
-        $assuranceGroup = PolicyReviewerGroup::firstOrCreate(
-            ['slug' => 'assurance'],
-            ['name' => 'Assurance Reviewers']
-        );
-        $assuranceGroup->members()->syncWithoutDetaching($reviewers->modelKeys());
+        $sponsor = User::factory()->create(['user_role_id' => $sponsorRole->id]);
+        $reviewers = User::factory()->count(2)->create(['user_role_id' => $assuranceRole->id]);
+
         $this->seedPolicyStatuses();
 
         Sanctum::actingAs($owner);
@@ -287,7 +255,7 @@ class PolicyWorkflowTest extends TestCase
             ->assertOk()
             ->assertJsonPath('status.slug', 'management_review');
 
-        $assuranceGroup->members()->detach($reviewers[1]->id);
+        $reviewers[1]->forceFill(['user_role_id' => $ownerRole->id])->save();
         Sanctum::actingAs($owner);
         $oneMemberPolicy = $this->postJson('/api/policies', [
             'title' => 'One Member Assurance Policy',
@@ -309,22 +277,16 @@ class PolicyWorkflowTest extends TestCase
 
     public function test_assurance_rejection_requires_the_group_vote_threshold(): void
     {
-        $ownerRole = UserRole::create(['name' => 'user', 'is_admin' => false]);
+        $ownerRole = $this->role('user');
+        $sponsorRole = $this->role('eligible-sponsors');
+        $assuranceRole = $this->role('assurance');
+
         $owner = User::factory()->create(['user_role_id' => $ownerRole->id]);
-        $sponsor = User::factory()->create(['user_role_id' => $ownerRole->id]);
+        $sponsor = User::factory()->create(['user_role_id' => $sponsorRole->id]);
         $assuranceReviewers = User::factory()->count(3)->create([
-            'user_role_id' => $ownerRole->id,
+            'user_role_id' => $assuranceRole->id,
         ]);
-        $sponsorGroup = PolicyReviewerGroup::firstOrCreate(
-            ['slug' => 'eligible-sponsors'],
-            ['name' => 'Eligible Sponsors']
-        );
-        $sponsorGroup->members()->syncWithoutDetaching([$sponsor->id]);
-        $assuranceGroup = PolicyReviewerGroup::firstOrCreate(
-            ['slug' => 'assurance'],
-            ['name' => 'Assurance Reviewers']
-        );
-        $assuranceGroup->members()->syncWithoutDetaching($assuranceReviewers->modelKeys());
+
         $this->seedPolicyStatuses();
 
         Sanctum::actingAs($owner);
@@ -365,20 +327,14 @@ class PolicyWorkflowTest extends TestCase
 
     public function test_assurance_revision_request_is_available_again_for_a_resubmitted_version(): void
     {
-        $ownerRole = UserRole::create(['name' => 'user', 'is_admin' => false]);
+        $ownerRole = $this->role('user');
+        $sponsorRole = $this->role('eligible-sponsors');
+        $assuranceRole = $this->role('assurance');
+
         $owner = User::factory()->create(['user_role_id' => $ownerRole->id]);
-        $sponsor = User::factory()->create(['user_role_id' => $ownerRole->id]);
-        $assuranceReviewer = User::factory()->create(['user_role_id' => $ownerRole->id]);
-        $sponsorGroup = PolicyReviewerGroup::firstOrCreate(
-            ['slug' => 'eligible-sponsors'],
-            ['name' => 'Eligible Sponsors']
-        );
-        $sponsorGroup->members()->syncWithoutDetaching([$sponsor->id]);
-        $assuranceGroup = PolicyReviewerGroup::firstOrCreate(
-            ['slug' => 'assurance'],
-            ['name' => 'Assurance Reviewers']
-        );
-        $assuranceGroup->members()->syncWithoutDetaching([$assuranceReviewer->id]);
+        $sponsor = User::factory()->create(['user_role_id' => $sponsorRole->id]);
+        $assuranceReviewer = User::factory()->create(['user_role_id' => $assuranceRole->id]);
+
         $this->seedPolicyStatuses();
 
         Sanctum::actingAs($owner);
@@ -440,23 +396,16 @@ class PolicyWorkflowTest extends TestCase
 
     public function test_published_policy_early_update_is_reviewed_as_a_new_version(): void
     {
-        $ownerRole = UserRole::create(['name' => 'user', 'is_admin' => false]);
-        $owner = User::factory()->create(['user_role_id' => $ownerRole->id]);
-        $sponsors = User::factory()->count(2)->create(['user_role_id' => $ownerRole->id]);
-        $assuranceReviewers = User::factory()->count(3)->create(['user_role_id' => $ownerRole->id]);
-        $managementReviewers = User::factory()->count(5)->create(['user_role_id' => $ownerRole->id]);
+        $ownerRole = $this->role('user');
+        $sponsorRole = $this->role('eligible-sponsors');
+        $assuranceRole = $this->role('assurance');
+        $managementRole = $this->role('management');
 
-        foreach ([
-            'eligible-sponsors' => $sponsors,
-            'assurance' => $assuranceReviewers,
-            'management' => $managementReviewers,
-        ] as $slug => $members) {
-            $group = PolicyReviewerGroup::firstOrCreate(
-                ['slug' => $slug],
-                ['name' => str($slug)->headline()->toString()]
-            );
-            $group->members()->syncWithoutDetaching($members->modelKeys());
-        }
+        $owner = User::factory()->create(['user_role_id' => $ownerRole->id]);
+        $sponsors = User::factory()->count(2)->create(['user_role_id' => $sponsorRole->id]);
+        $assuranceReviewers = User::factory()->count(3)->create(['user_role_id' => $assuranceRole->id]);
+        $managementReviewers = User::factory()->count(5)->create(['user_role_id' => $managementRole->id]);
+
         $this->seedPolicyStatuses();
 
         Sanctum::actingAs($owner);
@@ -602,15 +551,11 @@ class PolicyWorkflowTest extends TestCase
 
     public function test_resubmission_creates_a_new_snapshot_without_changing_the_previous_version(): void
     {
-        $ownerRole = UserRole::create(['name' => 'user', 'is_admin' => false]);
-        $sponsorRole = UserRole::create(['name' => 'reviewer', 'is_admin' => false]);
+        $ownerRole = $this->role('user');
+        $sponsorRole = $this->role('eligible-sponsors');
         $owner = User::factory()->create(['user_role_id' => $ownerRole->id]);
         $sponsor = User::factory()->create(['user_role_id' => $sponsorRole->id]);
-        $sponsorGroup = PolicyReviewerGroup::firstOrCreate(
-            ['slug' => 'eligible-sponsors'],
-            ['name' => 'Eligible Sponsors']
-        );
-        $sponsorGroup->members()->syncWithoutDetaching([$sponsor->id]);
+
         $this->seedPolicyStatuses();
 
         Sanctum::actingAs($owner);
@@ -676,14 +621,11 @@ class PolicyWorkflowTest extends TestCase
 
     public function test_policy_owner_cannot_make_review_decisions_even_with_an_approver_role(): void
     {
-        $reviewerRole = UserRole::create(['name' => 'reviewer', 'is_admin' => false]);
+        $reviewerRole = $this->role('assurance');
+        $sponsorRole = $this->role('eligible-sponsors');
         $owner = User::factory()->create(['user_role_id' => $reviewerRole->id]);
-        $eligibleSponsor = User::factory()->create(['user_role_id' => $reviewerRole->id]);
-        $sponsorGroup = PolicyReviewerGroup::firstOrCreate(
-            ['slug' => 'eligible-sponsors'],
-            ['name' => 'Eligible Sponsors']
-        );
-        $sponsorGroup->members()->syncWithoutDetaching([$eligibleSponsor->id]);
+        $eligibleSponsor = User::factory()->create(['user_role_id' => $sponsorRole->id]);
+
         $this->seedPolicyStatuses();
 
         Sanctum::actingAs($owner);
@@ -715,6 +657,14 @@ class PolicyWorkflowTest extends TestCase
             'uuid' => $uuid,
             'status_id' => \App\Models\PolicyStatus::where('slug', 'sponsor_review')->value('id'),
         ]);
+    }
+
+    private function role(string $name): UserRole
+    {
+        return UserRole::firstOrCreate(
+            ['name' => $name],
+            ['is_admin' => in_array($name, ['admin', 'super-admin'], true)]
+        );
     }
 
     private function seedPolicyStatuses(): void

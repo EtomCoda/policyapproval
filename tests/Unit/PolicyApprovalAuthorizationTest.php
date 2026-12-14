@@ -3,7 +3,6 @@
 namespace Tests\Unit;
 
 use App\Models\Policy;
-use App\Models\PolicyReviewerGroup;
 use App\Models\PolicyStatus;
 use App\Models\PolicyVersion;
 use App\Models\User;
@@ -27,7 +26,7 @@ class PolicyApprovalAuthorizationTest extends TestCase
         [$owner, $policy] = $this->makeOwnerAndPolicy();
         $reviewer = new User();
         $reviewer->id = 2;
-        $reviewer->setRelation('userRole', new UserRole(['name' => 'reviewer']));
+        $reviewer->setRelation('userRole', new UserRole(['name' => 'eligible-sponsors']));
         $policy->setRelation('currentVersion', new PolicyVersion(['sponsor_id' => $reviewer->id]));
 
         $this->assertFalse((new PolicyPolicy())->approve($owner, $policy));
@@ -55,22 +54,19 @@ class PolicyApprovalAuthorizationTest extends TestCase
         [$owner, $policy] = $this->makeOwnerAndPolicy();
         $reviewer = new User();
         $reviewer->id = 2;
-        $reviewer->setRelation('userRole', new UserRole(['name' => 'user']));
-        $reviewer->setRelation('policyReviewerGroups', collect([
-            new PolicyReviewerGroup(['slug' => 'assurance']),
-        ]));
+        $reviewer->setRelation('userRole', new UserRole(['name' => 'assurance']));
         $policy->setRelation('status', new PolicyStatus(['slug' => 'assurance_compliance_review']));
 
         $policyPolicy = new PolicyPolicy();
         $this->assertTrue($policyPolicy->approve($reviewer, $policy));
 
-        $reviewer->setRelation('policyReviewerGroups', collect([
-            new PolicyReviewerGroup(['slug' => 'management']),
-        ]));
         $policy->setRelation('status', new PolicyStatus(['slug' => 'management_review']));
+        $this->assertFalse($policyPolicy->approve($reviewer, $policy));
+
+        $reviewer->setRelation('userRole', new UserRole(['name' => 'management']));
         $this->assertTrue($policyPolicy->approve($reviewer, $policy));
 
-        $reviewer->setRelation('policyReviewerGroups', collect());
+        $reviewer->setRelation('userRole', new UserRole(['name' => 'user']));
         $this->assertFalse($policyPolicy->approve($reviewer, $policy));
     }
 

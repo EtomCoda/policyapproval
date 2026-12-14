@@ -1469,7 +1469,7 @@
           ]
         },
         {
-          "name": "41 - Login as executive to archive",
+          "name": "41 - Login as admin to archive",
           "request": {
             "method": "POST",
             "auth": {
@@ -1487,7 +1487,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"policy-demo-executive@example.test\",\n  \"password\": \"{{policyDemoPassword}}\"\n}"
+              "raw": "{\n  \"email\": \"policy-demo-admin@example.test\",\n  \"password\": \"{{policyDemoPassword}}\"\n}"
             },
             "url": "{{baseUrl}}/auth/login"
           }

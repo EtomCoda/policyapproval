@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Policy;
 use App\Models\PolicyAttachment;
-use App\Models\PolicyReviewerGroup;
 use App\Models\PolicyStatus;
 use App\Models\User;
 use App\Services\PolicyWorkflow;
@@ -37,12 +36,12 @@ class PolicyController extends Controller
 
         $role = $user->userRole?->name;
 
-        if (!in_array($role, ['executive', 'admin', 'super-admin'], true)) {
+        if (!in_array($role, ['admin', 'super-admin'], true)) {
             $reviewStages = [];
-            if ($user->policyReviewerGroups()->where('slug', 'assurance')->exists()) {
+            if ($user->hasRole('assurance')) {
                 $reviewStages[] = 'assurance_compliance_review';
             }
-            if ($user->policyReviewerGroups()->where('slug', 'management')->exists()) {
+            if ($user->hasRole('management')) {
                 $reviewStages[] = 'management_review';
             }
 
@@ -234,7 +233,7 @@ class PolicyController extends Controller
             )
             ->latest('review_date');
 
-        if (!in_array($role, ['executive', 'admin', 'super-admin'], true)) {
+        if (!in_array($role, ['admin', 'super-admin'], true)) {
             $query->where(function ($builder) use ($user) {
                 $builder->where('owner_id', $user->id)
                     ->orWhere('department_id', $user->department_id);
@@ -248,9 +247,8 @@ class PolicyController extends Controller
     {
         $this->authorize('viewAny', Policy::class);
 
-        $sponsors = PolicyReviewerGroup::where('slug', 'eligible-sponsors')
-            ->firstOrFail()
-            ->members()
+        $sponsors = User::query()
+            ->whereHas('userRole', fn ($query) => $query->where('name', 'eligible-sponsors'))
             ->select('users.id', 'users.name', 'users.email')
             ->orderBy('users.name')
             ->get();

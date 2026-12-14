@@ -59,7 +59,7 @@ class UserController extends Controller
     public function show($userID)
     {
         //
-        return response()->json(User::findOrFail($userID));
+        return response()->json(User::with(['userRole', 'department'])->findOrFail($userID));
     }
 
 	public function getByDepartment($department)
@@ -87,7 +87,7 @@ class UserController extends Controller
         $user = User::findOrFail($userID);
 
         // Check if the authenticated user is an admin or the user being updated
-        if ($request->user()->user_role_id !== 1 && $request->user()->id !== $user->id) {
+        if (!$request->user()->isAdmin() && $request->user()->id !== $user->id) {
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
@@ -110,7 +110,7 @@ class UserController extends Controller
 
     public function userProfile(Request $request)
     {
-        return response()->json($request->user());
+        return response()->json($request->user()->load(['userRole', 'department']));
     }
 
     public function updateProfile(Request $request)

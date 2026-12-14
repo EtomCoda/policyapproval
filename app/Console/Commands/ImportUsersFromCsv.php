@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
 use App\Models\User;
+use App\Models\UserRole;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
@@ -23,6 +24,15 @@ class ImportUsersFromCsv extends Command
 
         if (($handle = fopen($file, 'r')) === false) {
             $this->error('Unable to open file!');
+            return Command::FAILURE;
+        }
+
+        $userRoleId = UserRole::where('name', 'user')->value('id');
+
+        if (!$userRoleId) {
+            $this->error('Seed the user roles before importing users.');
+            fclose($handle);
+
             return Command::FAILURE;
         }
 
@@ -64,7 +74,7 @@ class ImportUsersFromCsv extends Command
                 'name' => trim($fullName),
                 'email' => $email,
                 'password' => Hash::make($plainPassword),
-            	'user_role_id' => 5,
+            	                'user_role_id' => $userRoleId,
             ]);
 
             // Optional: log or output generated password

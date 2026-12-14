@@ -83,7 +83,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::post('/auth/logout', [AuthController::class, 'logout']);
 });
 
-Route::middleware(['auth:sanctum', 'role:executive,admin,super-admin'])->group(function () {
+Route::middleware(['auth:sanctum', 'role:admin,super-admin'])->group(function () {
     Route::apiResource('users', UserController::class);
 });
 

@@ -7,7 +7,7 @@ use App\Models\Policy;
 use App\Models\PolicyApproval;
 use App\Models\PolicyAuditEvent;
 use App\Models\PolicyCategory;
-use App\Models\PolicyReviewerGroup;
+use Illuminate\Database\Eloquent\Builder;
 use App\Models\PolicyStatus;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -27,21 +27,9 @@ class SamplePolicySeeder extends Seeder
             throw new \RuntimeException('Seed the policy demo owner or an existing demo policy before sample policies.');
         }
 
-        $sponsor = PolicyReviewerGroup::where('slug', 'eligible-sponsors')
-            ->firstOrFail()
-            ->members()
-            ->orderBy('users.id')
-            ->firstOrFail();
-        $assuranceReviewers = PolicyReviewerGroup::where('slug', 'assurance')
-            ->firstOrFail()
-            ->members()
-            ->orderBy('users.id')
-            ->get();
-        $managementMembers = PolicyReviewerGroup::where('slug', 'management')
-            ->firstOrFail()
-            ->members()
-            ->orderBy('users.id')
-            ->get();
+        $sponsor = $this->usersWithRole('eligible-sponsors')->firstOrFail();
+        $assuranceReviewers = $this->usersWithRole('assurance')->get();
+        $managementMembers = $this->usersWithRole('management')->get();
         if ($assuranceReviewers->count() < 2 || $managementMembers->count() < 3) {
             throw new \RuntimeException('Seed at least two assurance and three management reviewers before sample policies.');
         }
@@ -281,6 +269,16 @@ class SamplePolicySeeder extends Seeder
                 );
             }
         }
+    }
+
+    /**
+     * @return Builder<User>
+     */
+    private function usersWithRole(string $roleSlug): Builder
+    {
+        return User::query()
+            ->whereHas('userRole', fn ($query) => $query->where('name', $roleSlug))
+            ->orderBy('users.id');
     }
 
     private function recordEvent(

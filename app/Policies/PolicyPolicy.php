@@ -14,7 +14,7 @@ class PolicyPolicy
 
     public function view(User $user, Policy $policy): bool
     {
-        if ($this->isExecutive($user)) {
+        if ($this->isAdministrator($user)) {
             return true;
         }
 
@@ -119,7 +119,7 @@ class PolicyPolicy
 
     public function archive(User $user, Policy $policy): bool
     {
-        return $this->isExecutive($user);
+        return $this->isAdministrator($user);
     }
 
     public function delete(User $user, Policy $policy): bool
@@ -129,9 +129,9 @@ class PolicyPolicy
             && !$this->isPublishedReviewCycle($policy);
     }
 
-    private function isExecutive(User $user): bool
+    private function isAdministrator(User $user): bool
     {
-        return in_array($user->userRole?->name, ['executive', 'admin', 'super-admin'], true);
+        return $user->isAdmin();
     }
 
     private function isPublishedReviewCycle(Policy $policy): bool
@@ -143,13 +143,9 @@ class PolicyPolicy
         return $version !== null && $version->review_type !== null;
     }
 
-    private function isPolicyReviewer(User $user, string $groupSlug): bool
+    private function isPolicyReviewer(User $user, string $roleSlug): bool
     {
-        if ($user->relationLoaded('policyReviewerGroups')) {
-            return $user->policyReviewerGroups->contains('slug', $groupSlug);
-        }
-
-        return $user->policyReviewerGroups()->where('slug', $groupSlug)->exists();
+        return $user->hasRole($roleSlug);
     }
 
     private function isAssignedSponsor(User $user, Policy $policy): bool

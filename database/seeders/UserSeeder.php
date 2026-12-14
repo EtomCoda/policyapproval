@@ -26,17 +26,17 @@ class UserSeeder extends Seeder
             [
                 'name' => 'Policy Demo Sponsor1',
                 'email' => 'policy-demo-sponsor1@example.test',
-                'role' => 'user',
+                'role' => 'eligible-sponsors',
             ],
             [
                 'name' => 'Policy Demo Sponsor2',
                 'email' => 'policy-demo-sponsor2@example.test',
-                'role' => 'user',
+                'role' => 'eligible-sponsors',
             ],
             [
                 'name' => 'Policy Demo Sponsor3',
                 'email' => 'policy-demo-sponsor3@example.test',
-                'role' => 'user',
+                'role' => 'eligible-sponsors',
             ],
             [
                 'name' => 'Policy Demo Administrator',
@@ -46,42 +46,42 @@ class UserSeeder extends Seeder
             [
                 'name' => 'Policy Demo Compliance Reviewer',
                 'email' => 'policy-demo-compliance@example.test',
-                'role' => 'user',
+                'role' => 'assurance',
             ],
             [
-                'name' => 'Policy Demo Executive',
+                'name' => 'Policy Demo Management Member 1',
                 'email' => 'policy-demo-executive@example.test',
-                'role' => 'executive',
+                'role' => 'management',
             ],
             [
                 'name' => 'Policy Demo Board Member 2',
                 'email' => 'policy-demo-board-2@example.test',
-                'role' => 'user',
+                'role' => 'management',
             ],
             [
                 'name' => 'Policy Demo Board Member 3',
                 'email' => 'policy-demo-board-3@example.test',
-                'role' => 'user',
+                'role' => 'management',
             ],
             [
                 'name' => 'Policy Demo Board Member 4',
                 'email' => 'policy-demo-board-4@example.test',
-                'role' => 'user',
+                'role' => 'management',
             ],
             [
                 'name' => 'Policy Demo Board Member 5',
                 'email' => 'policy-demo-board-5@example.test',
-                'role' => 'user',
+                'role' => 'management',
             ],
             [
                 'name' => 'Policy Demo Assurance Reviewer 2',
                 'email' => 'policy-demo-assurance-2@example.test',
-                'role' => 'user',
+                'role' => 'assurance',
             ],
             [
                 'name' => 'Policy Demo Assurance Reviewer 3',
                 'email' => 'policy-demo-assurance-3@example.test',
-                'role' => 'user',
+                'role' => 'assurance',
             ],
         ];
 
@@ -104,8 +104,18 @@ class UserSeeder extends Seeder
                 ]
             );
 
+            $changes = [];
+
+            if ((int) $user->user_role_id !== (int) $roleId) {
+                $changes['user_role_id'] = $roleId;
+            }
+
             if ($hasDemoPassword && ! $user->wasRecentlyCreated) {
-                $user->forceFill(['password' => Hash::make($demoPassword)])->save();
+                $changes['password'] = Hash::make($demoPassword);
+            }
+
+            if ($changes) {
+                $user->forceFill($changes)->save();
             }
         }
     }

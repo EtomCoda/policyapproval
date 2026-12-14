@@ -20,7 +20,6 @@ class DatabaseSeeder extends Seeder
             DepartmentsTableSeeder::class,
             UserRoleSeeder::class,
             UserSeeder::class,
-            PolicyReviewerGroupSeeder::class,
             SamplePolicySeeder::class,
         ]);
     }
