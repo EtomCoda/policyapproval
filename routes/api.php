@@ -70,10 +70,14 @@ Route::middleware(['auth:sanctum'])->group(function () {
 
     // User roles Routes
     Route::get('/users/roles', [UserRoleController::class, 'index']);
-    Route::post('/users/roles', [UserRoleController::class, 'store']);
     Route::get('/users/roles/{id}', [UserRoleController::class, 'show']);
-    Route::put('/users/roles/{id}', [UserRoleController::class, 'update']);
-    Route::delete('/users/roles/{id}', [UserRoleController::class, 'destroy']);
+
+    // Only a super-admin can change roles.
+    Route::middleware(['role:super-admin'])->group(function () {
+        Route::post('/users/roles', [UserRoleController::class, 'store']);
+        Route::put('/users/roles/{id}', [UserRoleController::class, 'update']);
+        Route::delete('/users/roles/{id}', [UserRoleController::class, 'destroy']);
+    });
 
     Route::get('/users/department/{id}', [UserController::class, 'getByDepartment']); //all users with same department id
 
