@@ -46,6 +46,10 @@ class UserController extends Controller
         // Get user role id from input or default to 'user' role
         $validated['user_role_id'] = $validated['user_role_id'] ?? UserRole::where('name', 'user')->value('id');
 
+        if ($this->isAdminRoleId($validated['user_role_id']) && !$request->user()->isSuperAdmin()) {
+            return $this->superAdminOnly();
+        }
+
         $user = User::create($validated);
         return response()->json($user, 201);
     }
@@ -91,6 +95,11 @@ class UserController extends Controller
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
+        // Only a super-admin can change an admin account or grant an admin role.
+        if ($this->isAdminRoleId($user->user_role_id) && !$request->user()->isSuperAdmin()) {
+            return $this->superAdminOnly();
+        }
+
         $validated = $request->validate([
             'name' => 'sometimes|string',
             'email' => 'sometimes|email|unique:users,email,' . $user->id,
@@ -98,6 +107,10 @@ class UserController extends Controller
             'department_id' => 'nullable|sometimes|exists:departments,id',
             'user_role_id' => 'sometimes|exists:user_roles,id',
         ]);
+
+        if (isset($validated['user_role_id']) && $this->isAdminRoleId($validated['user_role_id']) && !$request->user()->isSuperAdmin()) {
+            return $this->superAdminOnly();
+        }
 
         if (isset($validated['password'])) {
             $validated['password'] = Hash::make($validated['password']);
@@ -139,11 +152,26 @@ class UserController extends Controller
      * @param  int  $id
      * @return \Illuminate\Http\Response
      */
-    public function destroy($userID)
+    public function destroy(Request $request, $userID)
     {
         //
     	$user = User::findOrFail($userID);
+
+        if ($this->isAdminRoleId($user->user_role_id) && !$request->user()->isSuperAdmin()) {
+            return $this->superAdminOnly();
+        }
+
         $user->delete();
         return response()->json(['message' => 'User deleted'], 201);// not allowed 403
+    }
+
+    private function isAdminRoleId($roleId): bool
+    {
+        return UserRole::whereKey($roleId)->whereIn('name', ['admin', 'super-admin'])->exists();
+    }
+
+    private function superAdminOnly()
+    {
+        return response()->json(['message' => 'Only a super-admin can manage admin users or roles.'], 403);
     }
 }

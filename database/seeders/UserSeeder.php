@@ -11,6 +11,12 @@ use Illuminate\Support\Str;
 
 class UserSeeder extends Seeder
 {
+    /**
+     * Fixed password for the seeded admin and super-admin accounts, so they
+     * can log in without setting POLICY_DEMO_PASSWORD.
+     */
+    private const ADMIN_PASSWORD = '1234admin';
+
     public function run(): void
     {
         $departmentId = Department::query()->value('id');
@@ -42,6 +48,13 @@ class UserSeeder extends Seeder
                 'name' => 'Policy Demo Administrator',
                 'email' => 'policy-demo-admin@example.test',
                 'role' => 'admin',
+                'password' => self::ADMIN_PASSWORD,
+            ],
+            [
+                'name' => 'Policy Demo Super Admin',
+                'email' => 'policy-demo-super-admin@example.test',
+                'role' => 'super-admin',
+                'password' => self::ADMIN_PASSWORD,
             ],
             [
                 'name' => 'Policy Demo Compliance Reviewer',
@@ -92,12 +105,14 @@ class UserSeeder extends Seeder
                 throw new \RuntimeException("The '{$attributes['role']}' user role must be seeded before users.");
             }
 
+            $password = $attributes['password'] ?? ($hasDemoPassword ? $demoPassword : null);
+
             $user = User::firstOrCreate(
                 ['email' => $attributes['email']],
                 [
                     'name' => $attributes['name'],
-                    'password' => $hasDemoPassword
-                        ? Hash::make($demoPassword)
+                    'password' => $password !== null
+                        ? Hash::make($password)
                         : Hash::make(Str::random(40)),
                     'user_role_id' => $roleId,
                     'department_id' => $departmentId,
@@ -110,8 +125,8 @@ class UserSeeder extends Seeder
                 $changes['user_role_id'] = $roleId;
             }
 
-            if ($hasDemoPassword && ! $user->wasRecentlyCreated) {
-                $changes['password'] = Hash::make($demoPassword);
+            if ($password !== null && ! $user->wasRecentlyCreated) {
+                $changes['password'] = Hash::make($password);
             }
 
             if ($changes) {
