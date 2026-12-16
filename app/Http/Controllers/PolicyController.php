@@ -6,6 +6,7 @@ use App\Models\Policy;
 use App\Models\PolicyAttachment;
 use App\Models\PolicyStatus;
 use App\Models\User;
+use App\Services\PolicyVisibility;
 use App\Services\PolicyWorkflow;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +24,10 @@ class PolicyController extends Controller
     {
         $this->authorize('viewAny', Policy::class);
 
+        $request->validate([
+            'scope' => 'nullable|in:' . implode(',', PolicyVisibility::SCOPES),
+        ]);
+
         $user = $request->user();
         $query = Policy::with([
             'status',
@@ -34,36 +39,7 @@ class PolicyController extends Controller
         ])
             ->latest();
 
-        $role = $user->userRole?->name;
-
-        if (!in_array($role, ['admin', 'super-admin'], true)) {
-            $reviewStages = [];
-            if ($user->hasRole('assurance')) {
-                $reviewStages[] = 'assurance_compliance_review';
-            }
-            if ($user->hasRole('management')) {
-                $reviewStages[] = 'management_review';
-            }
-
-            $query->where(function ($builder) use ($user, $reviewStages) {
-                $builder->where('owner_id', $user->id)
-                    ->orWhere('department_id', $user->department_id);
-
-                if ($reviewStages) {
-                    $builder->orWhereHas('status', fn ($statusQuery) =>
-                        $statusQuery->whereIn('slug', $reviewStages)
-                    );
-                }
-
-                $builder->orWhere(function ($sponsorQuery) use ($user) {
-                    $sponsorQuery->whereHas('status', fn ($statusQuery) =>
-                        $statusQuery->where('slug', 'sponsor_review')
-                    )->whereHas('currentVersion', fn ($versionQuery) =>
-                        $versionQuery->where('sponsor_id', $user->id)
-                    );
-                });
-            });
-        }
+        PolicyVisibility::apply($query, $user, $request->input('scope'));
 
         if ($request->filled('status')) {
             $query->whereHas('status', fn ($builder) =>
@@ -223,7 +199,6 @@ class PolicyController extends Controller
         $this->authorize('viewAny', Policy::class);
 
         $user = $request->user();
-        $role = $user->userRole?->name;
 
         $query = Policy::with(['status', 'owner', 'department', 'category'])
             ->whereNotNull('review_date')
@@ -233,12 +208,7 @@ class PolicyController extends Controller
             )
             ->latest('review_date');
 
-        if (!in_array($role, ['admin', 'super-admin'], true)) {
-            $query->where(function ($builder) use ($user) {
-                $builder->where('owner_id', $user->id)
-                    ->orWhere('department_id', $user->department_id);
-            });
-        }
+        PolicyVisibility::apply($query, $user);
 
         return response()->json($query->paginate($request->integer('per_page', 15)));
     }

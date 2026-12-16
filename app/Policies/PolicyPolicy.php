@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\Policy;
 use App\Models\User;
+use App\Services\PolicyVisibility;
 
 class PolicyPolicy
 {
@@ -14,24 +15,7 @@ class PolicyPolicy
 
     public function view(User $user, Policy $policy): bool
     {
-        if ($this->isAdministrator($user)) {
-            return true;
-        }
-
-        if ((int) $policy->owner_id === (int) $user->id) {
-            return true;
-        }
-
-        if ($policy->department_id === $user->department_id) {
-            return true;
-        }
-
-        return match ($policy->status?->slug) {
-            'sponsor_review' => $this->isAssignedSponsor($user, $policy),
-            'assurance_compliance_review' => $this->isPolicyReviewer($user, 'assurance'),
-            'management_review' => $this->isPolicyReviewer($user, 'management'),
-            default => false,
-        };
+        return PolicyVisibility::canView($user, $policy);
     }
 
     public function create(User $user): bool
@@ -87,7 +71,7 @@ class PolicyPolicy
         }
 
         if ($policy->status?->slug === 'sponsor_review') {
-            return $this->isAssignedSponsor($user, $policy);
+            return PolicyVisibility::isAssignedSponsor($user, $policy);
         }
 
         if ($policy->status?->slug === 'assurance_compliance_review') {
@@ -119,7 +103,7 @@ class PolicyPolicy
 
     public function archive(User $user, Policy $policy): bool
     {
-        return $this->isAdministrator($user);
+        return $user->isAdmin();
     }
 
     public function delete(User $user, Policy $policy): bool
@@ -127,11 +111,6 @@ class PolicyPolicy
         return $policy->owner_id === $user->id
             && in_array($policy->status?->slug, ['draft', 'revision_requested'], true)
             && !$this->isPublishedReviewCycle($policy);
-    }
-
-    private function isAdministrator(User $user): bool
-    {
-        return $user->isAdmin();
     }
 
     private function isPublishedReviewCycle(Policy $policy): bool
@@ -148,12 +127,4 @@ class PolicyPolicy
         return $user->hasRole($roleSlug);
     }
 
-    private function isAssignedSponsor(User $user, Policy $policy): bool
-    {
-        $version = $policy->relationLoaded('currentVersion')
-            ? $policy->getRelation('currentVersion')
-            : $policy->currentVersion;
-
-        return $version !== null && (int) $version->sponsor_id === (int) $user->id;
-    }
 }
