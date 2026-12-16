@@ -763,11 +763,68 @@
                 "tags": [
                     "Policies"
                 ],
-                "summary": "List visible policies; supports status, department_id, search, and per_page query filters",
+                "summary": "List policies the logged-in user can see",
+                "description": "Admin and super-admin see all policies. Other roles see: policies they own; for a sponsor, policies in their department that are no longer drafts or revision-requested, plus policies in sponsor_review assigned to them, plus any policy they have voted on; for assurance, policies in assurance_compliance_review plus any policy they have voted on; for management, policies in management_review or approved plus any policy they have voted on. A user with several roles sees the union.",
                 "operationId": "getPolicies",
+                "parameters": [
+                    {
+                        "name": "scope",
+                        "in": "query",
+                        "description": "Filter on top of the visible list. mine = policies you own. department = policies in your department (none if you have no department). review = policies waiting at a review stage your role can act on; other roles get an empty list.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "mine",
+                                "department",
+                                "review"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "description": "Policy status slug, for example draft, sponsor_review or published",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "department_id",
+                        "in": "query",
+                        "description": "Policy department ID",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "description": "Text search in title, policy_code and summary",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "description": "Page size",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 15
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "Paginated policy list"
+                    },
+                    "422": {
+                        "description": "Invalid scope or filter value"
                     }
                 }
             },
@@ -821,8 +878,21 @@
                 "tags": [
                     "Policies"
                 ],
-                "summary": "List policies due for review",
+                "summary": "List policies due for review in the next 30 days",
+                "description": "Uses the same visibility rules as GET /api/policies. Returns published and review_due policies only. Admin and super-admin see all; other roles see their own and, for a sponsor, their department's.",
                 "operationId": "getPoliciesDueForReview",
+                "parameters": [
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "description": "Page size",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 15
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "Paginated policies due for review"
