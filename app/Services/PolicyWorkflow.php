@@ -185,9 +185,9 @@ class PolicyWorkflow
                 return $policy->fresh(['status', 'versions.sponsor', 'owner', 'department', 'category']);
             }
 
-            if (!in_array($status, ['draft', 'revision_requested'], true)) {
+            if (!in_array($status, ['draft', 'revision_requested', 'rejected'], true)) {
                 throw ValidationException::withMessages([
-                    'status' => 'Only a draft, revision-requested policy, or editable review version can be submitted.',
+                    'status' => 'Only a draft, revision-requested, rejected, or editable review version can be submitted.',
                 ]);
             }
 
@@ -336,13 +336,15 @@ class PolicyWorkflow
     {
         $this->ensureActorIsPolicyReviewer($actor, 'management');
 
-        if ($policy->status?->slug !== 'approved') {
-            throw ValidationException::withMessages([
-                'status' => 'Only approved policies can be published.',
-            ]);
-        }
-
         return DB::transaction(function () use ($policy, $actor, $effectiveDate, $reviewDate) {
+            $policy = Policy::query()->with('status')->lockForUpdate()->findOrFail($policy->id);
+
+            if ($policy->status?->slug !== 'approved') {
+                throw ValidationException::withMessages([
+                    'status' => 'Only approved policies can be published.',
+                ]);
+            }
+
             return $this->publishApprovedPolicy($policy, $actor, $effectiveDate, $reviewDate);
         });
     }
@@ -391,18 +393,67 @@ class PolicyWorkflow
 
     public function archive(Policy $policy, User $actor): Policy
     {
-        if (!in_array($policy->status?->slug, ['published', 'approved', 'rejected'], true)) {
-            throw ValidationException::withMessages([
-                'status' => 'This policy cannot be archived from its current status.',
-            ]);
-        }
-
         return DB::transaction(function () use ($policy, $actor) {
+            $policy = Policy::query()->with('status')->lockForUpdate()->findOrFail($policy->id);
+
+            if (!in_array($policy->status?->slug, ['published', 'approved', 'rejected'], true)) {
+                throw ValidationException::withMessages([
+                    'status' => 'This policy cannot be archived from its current status.',
+                ]);
+            }
+
             $policy->update(['archived_at' => now()->toDateString()]);
             $this->transition($policy, 'archived', $actor, 'archived');
 
             return $policy->fresh(['status', 'versions', 'owner', 'department', 'category']);
         });
+    }
+
+    /**
+     * Canonical stage map for a status slug. `submitted` is a legacy
+     * alias: submitting a policy lands directly in `sponsor_review`.
+     *
+     * @return array{status:string,stage:string,group_role:?string,next_status:string}|null
+     */
+    public static function stageForStatus(?string $status): ?array
+    {
+        return match ($status) {
+            'sponsor_review', 'submitted' => [
+                'status' => 'sponsor_review',
+                'stage' => 'sponsor',
+                'group_role' => null,
+                'next_status' => 'assurance_compliance_review',
+            ],
+            'assurance_compliance_review' => [
+                'status' => 'assurance_compliance_review',
+                'stage' => 'assurance_compliance',
+                'group_role' => 'assurance',
+                'next_status' => 'management_review',
+            ],
+            'management_review' => [
+                'status' => 'management_review',
+                'stage' => 'management',
+                'group_role' => 'management',
+                'next_status' => 'approved',
+            ],
+            default => null,
+        };
+    }
+
+    /**
+     * Vote progress for the policy's current stage, or null when the
+     * policy is not awaiting a group vote (sponsor stage / resting states).
+     */
+    public function voteCountsForCurrentStage(Policy $policy): ?array
+    {
+        $info = self::stageForStatus($policy->status?->slug);
+
+        if ($info === null || $info['group_role'] === null) {
+            return null;
+        }
+
+        return $this->groupVoteCounts($policy, $info['stage'], $info['group_role'])
+            + ['stage' => $info['stage']];
     }
 
     private function recordDecision(
@@ -477,14 +528,15 @@ class PolicyWorkflow
 
     private function reviewStage(?string $status): array
     {
-        return match ($status) {
-            'sponsor_review' => ['sponsor', null, 'assurance_compliance_review'],
-            'assurance_compliance_review' => ['assurance_compliance', 'assurance', 'management_review'],
-            'management_review' => ['management', 'management', 'approved'],
-            default => throw ValidationException::withMessages([
+        $info = self::stageForStatus($status);
+
+        if ($info === null) {
+            throw ValidationException::withMessages([
                 'status' => 'This policy is not awaiting review.',
-            ]),
-        };
+            ]);
+        }
+
+        return [$info['stage'], $info['group_role'], $info['next_status']];
     }
 
     private function ensureActorCanReviewStage(
@@ -504,12 +556,18 @@ class PolicyWorkflow
     private function groupVoteCounts(Policy $policy, string $stage, string $groupSlug): array
     {
         $versionId = $policy->versions()->latest('version_number')->value('id');
+
         $groupSize = User::query()
             ->whereHas('userRole', fn ($query) => $query->where('name', $groupSlug))
             ->count();
-        $requiredVotes = $groupSize <= 1
+        // Assurance & Compliance decides as a department: a single
+        // approval (or rejection) from any assurance member settles the
+        // stage — no group vote. Management keeps its quorum rule.
+        $requiredVotes = $groupSlug === 'assurance'
             ? 1
-            : max(2, (int) floor($groupSize * 0.75));
+            : ($groupSize <= 1
+                ? 1
+                : max(2, (int) floor($groupSize * 0.75)));
         $approvals = PolicyApproval::query()
             ->where('policy_version_id', $versionId)
             ->where('stage', $stage)
@@ -570,7 +628,9 @@ class PolicyWorkflow
             'event' => $event,
             'from_status' => $fromStatus,
             'to_status' => $statusSlug,
-            'metadata' => $metadata,
+            'metadata' => $comments !== null && $comments !== ''
+                ? array_merge($metadata, ['comment' => $comments])
+                : $metadata,
         ]);
 
         $policy->setRelation('status', $status);

@@ -2,42 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Resources\UserRoleResource;
 use App\Models\UserRole;
 use Illuminate\Http\Request;
 
 class UserRoleController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
     public function index()
     {
-        //
-        return response()->json(UserRole::all());
+        return UserRoleResource::collection(UserRole::orderBy('name')->get());
     }
 
-    /**
-     * Show the form for creating a new resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function create()
-    {
-        //
-        return response()->json(201);
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\Response
-     */
     public function store(Request $request)
     {
-        //
         $validated = $request->validate([
             'name' => 'required|string|unique:user_roles,name',
             'is_admin' => 'required|boolean',
@@ -45,71 +22,62 @@ class UserRoleController extends Controller
 
         $role = UserRole::create($validated);
 
-        return response()->json($role, 201);
+        return (new UserRoleResource($role))->response()->setStatusCode(201);
     }
 
-    /**
-     * Display the specified resource.
-     *
-     * @param  \App\Models\UserRole  $userRole
-     * @return \Illuminate\Http\Response
-     */
     public function show($userRoleID)
     {
-        //
-        //find the user role by id
         $userRole = UserRole::find($userRoleID);
+
         if (!$userRole) {
             return response()->json(['message' => 'User role not found'], 404);
         }
-        return response()->json($userRole);
+
+        return new UserRoleResource($userRole);
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param  \App\Models\UserRole  $userRole
-     * @return \Illuminate\Http\Response
-     */
-    public function edit(UserRole $userRole)
-    {
-        //
-        return response()->json(201);
-    }
-
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  \App\Models\UserRole  $userRole
-     * @return \Illuminate\Http\Response
-     */
     public function update(Request $request, $userRoleID)
     {
-         // Find the ticket to update
-         $userRole = UserRole::findOrFail($userRoleID);
-        
-        //
+        $userRole = UserRole::findOrFail($userRoleID);
+
+        if ($userRole->isSystem()) {
+            return response()->json([
+                'message' => 'System roles used by the approval workflow cannot be renamed or changed.',
+            ], 422);
+        }
+
         $validated = $request->validate([
             'name' => 'sometimes|required|string|unique:user_roles,name,' . $userRoleID,
             'is_admin' => 'sometimes|required|boolean',
         ]);
+
+        if (isset($validated['name']) && in_array($validated['name'], UserRole::SYSTEM_ROLES, true)) {
+            return response()->json(['message' => 'That role name is reserved for a system role.'], 422);
+        }
+
         $userRole->update($validated);
-        return response()->json($userRole);
+
+        return new UserRoleResource($userRole);
     }
 
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  \App\Models\UserRole  $userRole
-     * @return \Illuminate\Http\Response
-     */
     public function destroy($userRoleID)
     {
-        //
-        // Find the ticket to update
         $userRole = UserRole::findOrFail($userRoleID);
+
+        if ($userRole->isSystem()) {
+            return response()->json([
+                'message' => 'System roles used by the approval workflow cannot be deleted.',
+            ], 422);
+        }
+
+        if ($userRole->users()->exists()) {
+            return response()->json([
+                'message' => 'Role cannot be deleted while users are assigned to it.',
+            ], 409);
+        }
+
         $userRole->delete();
-        return response()->json(['message' => 'User role deleted.'], 200);
+
+        return response()->json(null, 204);
     }
 }

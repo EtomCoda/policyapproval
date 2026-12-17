@@ -19,13 +19,9 @@ return [
 
     'allowed_methods' => ['*'],
 
-	#'allowed_origins' => ['https://localhost:3000', 'https://test18.lbs.net.ng'],
-    #'allowed_origins' => [env('FRONTEND_URL', 'http://localhost:3000')],
-	'allowed_origins' => explode(',', env('FRONTEND_URLS', 'http://localhost:3000')),
+    'allowed_origins' => explode(',', env('FRONTEND_URLS', 'http://localhost:3000')),
 
     'allowed_origins_patterns' => [],
-	
-	'allowed_methods' => ['*'],
 
     'allowed_headers' => ['*'],
 

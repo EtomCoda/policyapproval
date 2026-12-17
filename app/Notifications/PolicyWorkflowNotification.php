@@ -65,6 +65,7 @@ class PolicyWorkflowNotification extends Notification implements ShouldQueue
         return [
             'type' => $this->type,
             'policy_id' => $this->policy->id,
+            'policy_uuid' => $this->policy->uuid,
             'title' => $content['heading'],
             'message' => $content['message'],
             'comment' => $this->context['comment'] ?? null,

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Resources\PolicyResource;
+use App\Http\Resources\PolicyVersionResource;
 use App\Models\Policy;
 use App\Models\PolicyAttachment;
 use App\Models\PolicyStatus;
@@ -34,7 +36,8 @@ class PolicyController extends Controller
             'owner',
             'department',
             'category',
-            'currentVersion',
+            'currentVersion.sponsor',
+            'currentVersion.approvals.approver',
             'publishedVersion',
         ])
             ->latest();
@@ -52,7 +55,7 @@ class PolicyController extends Controller
         }
 
         if ($request->filled('search')) {
-            $search = $request->string('search');
+            $search = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], (string) $request->string('search'));
             $query->where(function ($builder) use ($search) {
                 $builder->where('title', 'like', "%{$search}%")
                     ->orWhere('policy_code', 'like', "%{$search}%")
@@ -60,7 +63,9 @@ class PolicyController extends Controller
             });
         }
 
-        return response()->json($query->paginate($request->integer('per_page', 15)));
+        $perPage = min(max($request->integer('per_page', 15), 1), 100);
+
+        return PolicyResource::collection($query->paginate($perPage));
     }
 
     public function store(Request $request)
@@ -99,18 +104,17 @@ class PolicyController extends Controller
             return $policy;
         });
 
-        return response()->json(
-            $policy->load(['status', 'owner', 'department', 'category', 'versions']),
-            201
-        );
+        return (new PolicyResource(
+            $this->withPolicyRelations($policy->load(['status', 'owner', 'department', 'category', 'versions']))
+        ))->response()->setStatusCode(201);
     }
 
     public function show(Policy $policy)
     {
         $this->authorize('view', $policy);
 
-        return response()->json(
-            $policy->load([
+        return new PolicyResource(
+            $this->withPolicyRelations($policy->load([
                 'status',
                 'owner',
                 'department',
@@ -118,11 +122,12 @@ class PolicyController extends Controller
                 'versions.sponsor',
                 'versions.basedOnVersion',
                 'versions.approvals.approver',
-                'currentVersion',
+                'currentVersion.sponsor',
+                'currentVersion.approvals.approver',
                 'publishedVersion',
                 'attachments',
                 'auditEvents.actor',
-            ])
+            ]))
         );
     }
 
@@ -149,8 +154,8 @@ class PolicyController extends Controller
             'metadata' => [],
         ]);
 
-        return response()->json(
-            $policy->fresh(['status', 'owner', 'department', 'category', 'versions'])
+        return new PolicyResource(
+            $this->withPolicyRelations($policy->fresh(['status', 'owner', 'department', 'category', 'versions']))
         );
     }
 
@@ -170,7 +175,7 @@ class PolicyController extends Controller
 
         return response()->json([
             'policy_uuid' => $policy->uuid,
-            'review_draft' => $version,
+            'review_draft' => new PolicyVersionResource($version),
         ], 201);
     }
 
@@ -186,11 +191,11 @@ class PolicyController extends Controller
 
         return response()->json([
             'policy_uuid' => $policy->uuid,
-            'review_draft' => $this->workflow->updateReviewDraft(
+            'review_draft' => new PolicyVersionResource($this->workflow->updateReviewDraft(
                 $policy,
                 $request->user(),
                 $validated
-            ),
+            )),
         ]);
     }
 
@@ -200,7 +205,7 @@ class PolicyController extends Controller
 
         $user = $request->user();
 
-        $query = Policy::with(['status', 'owner', 'department', 'category'])
+        $query = Policy::with(['status', 'owner', 'department', 'category', 'currentVersion.sponsor', 'currentVersion.approvals.approver', 'publishedVersion'])
             ->whereNotNull('review_date')
             ->where('review_date', '<=', now()->addDays(30)->toDateString())
             ->whereHas('status', fn ($builder) =>
@@ -210,7 +215,9 @@ class PolicyController extends Controller
 
         PolicyVisibility::apply($query, $user);
 
-        return response()->json($query->paginate($request->integer('per_page', 15)));
+        $perPage = min(max($request->integer('per_page', 15), 1), 100);
+
+        return PolicyResource::collection($query->paginate($perPage));
     }
 
     public function eligibleSponsors(Request $request)
@@ -243,7 +250,9 @@ class PolicyController extends Controller
         ]);
         $sponsor = User::findOrFail($validated['sponsor_id']);
 
-        return response()->json($this->workflow->submit($policy, $request->user(), $sponsor));
+        return new PolicyResource($this->withPolicyRelations(
+            $this->workflow->submit($policy, $request->user(), $sponsor)
+        ));
     }
 
     public function approve(Request $request, Policy $policy)
@@ -254,9 +263,9 @@ class PolicyController extends Controller
             'comments' => 'nullable|string',
         ]);
 
-        return response()->json(
+        return new PolicyResource($this->withPolicyRelations(
             $this->workflow->approve($policy, $request->user(), $validated['comments'] ?? null)
-        );
+        ));
     }
 
     public function requestRevision(Request $request, Policy $policy)
@@ -267,9 +276,9 @@ class PolicyController extends Controller
             'comments' => 'required|string',
         ]);
 
-        return response()->json(
+        return new PolicyResource($this->withPolicyRelations(
             $this->workflow->requestRevision($policy, $request->user(), $validated['comments'])
-        );
+        ));
     }
 
     public function reject(Request $request, Policy $policy)
@@ -280,9 +289,9 @@ class PolicyController extends Controller
             'comments' => 'required|string',
         ]);
 
-        return response()->json(
+        return new PolicyResource($this->withPolicyRelations(
             $this->workflow->reject($policy, $request->user(), $validated['comments'])
-        );
+        ));
     }
 
     public function publish(Request $request, Policy $policy)
@@ -294,18 +303,22 @@ class PolicyController extends Controller
             'review_date' => 'nullable|date|after_or_equal:effective_date',
         ]);
 
-        return response()->json($this->workflow->publish(
-            $policy,
-            $request->user(),
-            $validated['effective_date'] ?? null,
-            $validated['review_date'] ?? null
+        return new PolicyResource($this->withPolicyRelations(
+            $this->workflow->publish(
+                $policy,
+                $request->user(),
+                $validated['effective_date'] ?? null,
+                $validated['review_date'] ?? null
+            )
         ));
     }
 
     public function archive(Request $request, Policy $policy)
     {
         $this->authorize('archive', $policy);
-        return response()->json($this->workflow->archive($policy, $request->user()));
+        return new PolicyResource($this->withPolicyRelations(
+            $this->workflow->archive($policy, $request->user())
+        ));
     }
 
     public function history(Policy $policy)
@@ -383,10 +396,31 @@ class PolicyController extends Controller
 
         abort_if($attachment->policy_id !== $policy->id, 404);
 
+        if ($request->boolean('inline')) {
+            return Storage::disk($attachment->disk)->response(
+                $attachment->path,
+                $attachment->name,
+                ['Content-Disposition' => 'inline; filename="' . $attachment->name . '"']
+            );
+        }
+
         return Storage::disk($attachment->disk)->download(
             $attachment->path,
             $attachment->name
         );
+    }
+
+    private function withPolicyRelations(Policy $policy): Policy
+    {
+        return $policy->loadMissing([
+            'status',
+            'owner',
+            'department',
+            'category',
+            'currentVersion.sponsor',
+            'currentVersion.approvals.approver',
+            'publishedVersion',
+        ]);
     }
 
     private function generatePolicyCode(int $policyId): string

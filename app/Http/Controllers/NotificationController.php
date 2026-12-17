@@ -26,6 +26,7 @@ class NotificationController extends Controller
                 'message' => $notification->data['message'] ?? null,
                 'comment' => $notification->data['comment'] ?? null,
                 'policy_id' => $notification->data['policy_id'] ?? null,
+                'policy_uuid' => $notification->data['policy_uuid'] ?? null,
                 'url' => $notification->data['url'] ?? null,
                 'is_read' => $notification->read_at !== null,
                 'created_at' => $notification->created_at,

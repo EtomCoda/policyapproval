@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Resources\DepartmentResource;
 use App\Models\Department;
 use Illuminate\Http\Request;
 
@@ -16,7 +17,7 @@ class DepartmentController extends Controller
     public function index()
     {
         //
-        return response()->json(Department::orderBy('name')->get());
+        return DepartmentResource::collection(Department::orderBy('name')->get());
     }
 
     /**
@@ -47,7 +48,7 @@ class DepartmentController extends Controller
 
         $department = Department::create($validated);
 
-        return response()->json($department, 201);
+        return (new DepartmentResource($department))->response()->setStatusCode(201);
     }
 
     /**
@@ -63,7 +64,7 @@ class DepartmentController extends Controller
         if (!$department) {
             return response()->json(['message' => 'Department not found'], 404);
         }
-        return response()->json($department);
+        return new DepartmentResource($department);
     }
 
     /**
@@ -95,7 +96,7 @@ class DepartmentController extends Controller
 
         $department->update($validated);
 
-        return response()->json($department);
+        return new DepartmentResource($department);
     }
 
     /**
@@ -107,6 +108,6 @@ class DepartmentController extends Controller
     public function destroy(Department $department)
     {
         $department->delete();
-        return response()->json(['message' => 'Department deleted successfully']);
+        return response()->json(null, 204);
     }
 }

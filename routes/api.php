@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\MicrosoftController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PolicyController;
@@ -20,6 +21,21 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
+Route::get('/health', function () {
+    try {
+        \Illuminate\Support\Facades\DB::select('select 1');
+
+        return response()->json(['status' => 'ok', 'database' => 'ok']);
+    } catch (\Throwable) {
+        return response()->json(['status' => 'error', 'database' => 'error'], 503);
+    }
+});
+
+// Public department reads (needed by the login/register screens) use the
+// general API limiter only — not the strict credential limiter below.
+Route::get('/departments', [DepartmentController::class, 'index']);
+Route::get('/departments/{id}', [DepartmentController::class, 'show']);
+
 Route::middleware(['throttle:custom-throttle'])->group(function () {
     Route::post('/auth/register', [AuthController::class, 'register']);
     Route::post('/auth/login', [AuthController::class, 'login']);
@@ -28,9 +44,6 @@ Route::middleware(['throttle:custom-throttle'])->group(function () {
 
     Route::get('/auth/microsoft/redirect', [MicrosoftController::class, 'redirectToMicrosoft']);
     Route::get('/auth/microsoft/callback', [MicrosoftController::class, 'handleMicrosoftCallback']);
-
-    Route::get('/departments', [DepartmentController::class, 'index']);
-    Route::get('/departments/{id}', [DepartmentController::class, 'show']);
 
     Route::get('/auth/verify-email/{id}', [AuthController::class, 'verifyEmail']);
     Route::get('/auth/verify-email/resend/{id}', [AuthController::class, 'resendVerificationEmail']);
@@ -65,8 +78,23 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::patch('/notifications/read-all', [NotificationController::class, 'markAllAsRead']);
     Route::patch('/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
 
-    // Department Routes
-    Route::apiResource('departments', DepartmentController::class)->except(['index', 'show']);
+    // Policy categories (read for any authenticated user once loaded)
+    Route::get('/categories', [CategoryController::class, 'index']);
+
+    // Mutations are limited to assurance / admin users.
+    Route::middleware(['role:assurance,admin,super-admin'])->group(function () {
+        Route::post('/categories', [CategoryController::class, 'store']);
+        Route::put('/categories/{category}', [CategoryController::class, 'update']);
+        Route::delete('/categories/{category}', [CategoryController::class, 'destroy']);
+    });
+
+    // Department mutations: admin + super-admin only (reads stay open).
+    Route::middleware(['role:admin,super-admin'])->group(function () {
+        Route::post('/departments', [DepartmentController::class, 'store']);
+        Route::put('/departments/{department}', [DepartmentController::class, 'update']);
+        Route::patch('/departments/{department}', [DepartmentController::class, 'update']);
+        Route::delete('/departments/{department}', [DepartmentController::class, 'destroy']);
+    });
 
     // User roles Routes
     Route::get('/users/roles', [UserRoleController::class, 'index']);
@@ -92,5 +120,5 @@ Route::middleware(['auth:sanctum', 'role:admin,super-admin'])->group(function ()
 });
 
 Route::middleware(['auth:sanctum'])->get('/user', function (Request $request) {
-    return $request->user();
+    return new \App\Http\Resources\UserResource($request->user()->load(['userRole', 'department']));
 });

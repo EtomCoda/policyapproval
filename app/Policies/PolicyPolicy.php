@@ -20,13 +20,16 @@ class PolicyPolicy
 
     public function create(User $user): bool
     {
-        return $user->userRole !== null;
+        // Only plain `user` accounts author policies. Reviewer and admin
+        // roles act on policies at their stage / oversee them, they do
+        // not create their own.
+        return $user->hasRole('user');
     }
 
     public function update(User $user, Policy $policy): bool
     {
         return $policy->owner_id === $user->id
-            && in_array($policy->status?->slug, ['draft', 'revision_requested'], true)
+            && in_array($policy->status?->slug, ['draft', 'revision_requested', 'rejected'], true)
             && !$this->isPublishedReviewCycle($policy);
     }
 
@@ -36,7 +39,7 @@ class PolicyPolicy
             return false;
         }
 
-        if (in_array($policy->status?->slug, ['draft', 'revision_requested'], true)) {
+        if (in_array($policy->status?->slug, ['draft', 'revision_requested', 'rejected'], true)) {
             return true;
         }
 
@@ -109,7 +112,7 @@ class PolicyPolicy
     public function delete(User $user, Policy $policy): bool
     {
         return $policy->owner_id === $user->id
-            && in_array($policy->status?->slug, ['draft', 'revision_requested'], true)
+            && in_array($policy->status?->slug, ['draft', 'revision_requested', 'rejected'], true)
             && !$this->isPublishedReviewCycle($policy);
     }
 

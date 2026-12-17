@@ -138,7 +138,7 @@ class SuperAdminRulesTest extends TestCase
         Sanctum::actingAs($this->userWithRole($this->superAdminRole));
         $admin = $this->userWithRole($this->adminRole);
 
-        $this->deleteJson('/api/users/' . $admin->id)->assertCreated();
+        $this->deleteJson('/api/users/' . $admin->id)->assertNoContent();
 
         $this->assertDatabaseMissing('users', ['id' => $admin->id]);
     }
@@ -176,7 +176,7 @@ class SuperAdminRulesTest extends TestCase
             'name' => 'auditor-general',
         ])->assertOk();
 
-        $this->deleteJson('/api/users/roles/' . $created->json('id'))->assertOk();
+        $this->deleteJson('/api/users/roles/' . $created->json('id'))->assertNoContent();
 
         $this->assertDatabaseMissing('user_roles', ['name' => 'auditor-general']);
     }

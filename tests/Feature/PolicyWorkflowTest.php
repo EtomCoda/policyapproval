@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Policy;
 use App\Models\PolicyStatus;
 use App\Models\PolicyVersion;
 use App\Models\User;
@@ -110,19 +111,9 @@ class PolicyWorkflowTest extends TestCase
 
         Sanctum::actingAs($assuranceReviewerTwo);
 
+        // A single Assurance approval settles the stage — no group vote.
         $this->postJson("/api/policies/{$uuid}/approve", [
-            'comments' => 'First Assurance approval.',
-        ])
-            ->assertOk()
-            ->assertJsonPath('status.slug', 'assurance_compliance_review');
-        $this->postJson("/api/policies/{$uuid}/approve", [
-            'comments' => 'A reviewer cannot vote twice.',
-        ])->assertUnprocessable();
-
-        Sanctum::actingAs($complianceReviewer);
-
-        $this->postJson("/api/policies/{$uuid}/approve", [
-            'comments' => 'Second Assurance approval.',
+            'comments' => 'Assurance approval.',
         ])
             ->assertOk()
             ->assertJsonPath('status.slug', 'management_review');
@@ -172,7 +163,7 @@ class PolicyWorkflowTest extends TestCase
             'decision' => 'approved',
         ]);
         $this->assertSame(
-            2,
+            1,
             \App\Models\PolicyApproval::where('stage', 'assurance_compliance')
                 ->where('decision', 'approved')
                 ->distinct()
@@ -214,13 +205,13 @@ class PolicyWorkflowTest extends TestCase
         $this->assertNotNull(
             PolicyVersion::where('policy_id', $policyId)->value('published_at')
         );
-        $this->assertDatabaseHas('policies', [
-            'id' => $policyId,
-            'review_date' => $expectedReviewDate,
-        ]);
+        $this->assertSame(
+            $expectedReviewDate,
+            Policy::query()->find($policyId)?->review_date?->toDateString()
+        );
     }
 
-    public function test_small_assurance_groups_require_two_votes_unless_they_have_one_member(): void
+    public function test_single_assurance_approval_advances_regardless_of_group_size(): void
     {
         $ownerRole = $this->role('user');
         $sponsorRole = $this->role('sponsor');
@@ -249,11 +240,13 @@ class PolicyWorkflowTest extends TestCase
         Sanctum::actingAs($reviewers[0]);
         $this->postJson("/api/policies/{$twoMemberUuid}/approve")
             ->assertOk()
-            ->assertJsonPath('status.slug', 'assurance_compliance_review');
+            ->assertJsonPath('status.slug', 'management_review');
+
+        // The stage has already advanced, so another assurance member
+        // has no decision left to cast (and cannot act at management).
         Sanctum::actingAs($reviewers[1]);
         $this->postJson("/api/policies/{$twoMemberUuid}/approve")
-            ->assertOk()
-            ->assertJsonPath('status.slug', 'management_review');
+            ->assertForbidden();
 
         $reviewers[1]->forceFill(['user_role_id' => $ownerRole->id])->save();
         Sanctum::actingAs($owner);
@@ -275,7 +268,7 @@ class PolicyWorkflowTest extends TestCase
             ->assertJsonPath('status.slug', 'management_review');
     }
 
-    public function test_assurance_rejection_requires_the_group_vote_threshold(): void
+    public function test_single_assurance_rejection_rejects_the_policy(): void
     {
         $ownerRole = $this->role('user');
         $sponsorRole = $this->role('sponsor');
@@ -306,18 +299,12 @@ class PolicyWorkflowTest extends TestCase
 
         Sanctum::actingAs($assuranceReviewers[0]);
         $this->postJson("/api/policies/{$uuid}/reject", [
-            'comments' => 'First Assurance rejection.',
-        ])->assertOk()
-            ->assertJsonPath('status.slug', 'assurance_compliance_review');
-
-        Sanctum::actingAs($assuranceReviewers[1]);
-        $this->postJson("/api/policies/{$uuid}/reject", [
-            'comments' => 'Second Assurance rejection.',
+            'comments' => 'Assurance rejection.',
         ])->assertOk()
             ->assertJsonPath('status.slug', 'rejected');
 
         $this->assertSame(
-            2,
+            1,
             \App\Models\PolicyApproval::where('stage', 'assurance_compliance')
                 ->where('decision', 'rejected')
                 ->distinct()
@@ -423,7 +410,7 @@ class PolicyWorkflowTest extends TestCase
         Sanctum::actingAs($sponsors[0]);
         $this->postJson("/api/policies/{$uuid}/approve")->assertOk()
             ->assertJsonPath('status.slug', 'assurance_compliance_review');
-        foreach ($assuranceReviewers->take(2) as $reviewer) {
+        foreach ($assuranceReviewers->take(1) as $reviewer) {
             Sanctum::actingAs($reviewer);
             $response = $this->postJson("/api/policies/{$uuid}/approve")->assertOk();
         }
@@ -494,7 +481,7 @@ class PolicyWorkflowTest extends TestCase
         Sanctum::actingAs($sponsors[1]);
         $this->postJson("/api/policies/{$uuid}/approve")->assertOk()
             ->assertJsonPath('status.slug', 'assurance_compliance_review');
-        foreach ($assuranceReviewers->take(2) as $reviewer) {
+        foreach ($assuranceReviewers->take(1) as $reviewer) {
             Sanctum::actingAs($reviewer);
             $response = $this->postJson("/api/policies/{$uuid}/approve")->assertOk();
         }
@@ -623,7 +610,8 @@ class PolicyWorkflowTest extends TestCase
     {
         $reviewerRole = $this->role('assurance');
         $sponsorRole = $this->role('sponsor');
-        $owner = User::factory()->create(['user_role_id' => $reviewerRole->id]);
+        $authorRole = $this->role('user');
+        $owner = User::factory()->create(['user_role_id' => $authorRole->id]);
         $eligibleSponsor = User::factory()->create(['user_role_id' => $sponsorRole->id]);
 
         $this->seedPolicyStatuses();
@@ -640,6 +628,10 @@ class PolicyWorkflowTest extends TestCase
         $this->postJson("/api/policies/{$uuid}/submit", [
             'sponsor_id' => $eligibleSponsor->id,
         ])->assertOk();
+
+        // Even if the owner is later granted an approver role (e.g. by an
+        // admin), ownership still blocks every review decision.
+        $owner->update(['user_role_id' => $reviewerRole->id]);
 
         $this->postJson("/api/policies/{$uuid}/approve")
             ->assertForbidden();

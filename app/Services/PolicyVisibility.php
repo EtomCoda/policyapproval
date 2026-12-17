@@ -16,7 +16,7 @@ class PolicyVisibility
     public const SCOPES = ['mine', 'department', 'review'];
 
     // Owners still edit these. They must not appear as department policies.
-    public const UNSUBMITTED_STATUSES = ['draft', 'revision_requested'];
+    public const UNSUBMITTED_STATUSES = ['draft', 'revision_requested', 'rejected'];
 
     // Stages a role can act on.
     public const REVIEW_STATUSES = [
@@ -97,12 +97,28 @@ class PolicyVisibility
                 }
             }
 
-            if ($statuses === []) {
+            $hasSponsorAssignment = $user->hasRole('sponsor');
+
+            if ($statuses === [] && !$hasSponsorAssignment) {
                 $query->whereRaw('1 = 0');
             } else {
-                $query->whereHas('status', fn (Builder $status) =>
-                    $status->whereIn('slug', array_values(array_unique($statuses)))
-                );
+                $query->where(function (Builder $review) use ($statuses, $hasSponsorAssignment, $user) {
+                    if ($statuses !== []) {
+                        $review->whereHas('status', fn (Builder $status) =>
+                            $status->whereIn('slug', array_values(array_unique($statuses)))
+                        );
+                    }
+
+                    if ($hasSponsorAssignment) {
+                        $review->orWhere(function (Builder $assigned) use ($user) {
+                            $assigned->whereHas('status', fn (Builder $status) =>
+                                $status->where('slug', 'sponsor_review')
+                            )->whereHas('currentVersion', fn (Builder $version) =>
+                                $version->where('sponsor_id', $user->id)
+                            );
+                        });
+                    }
+                });
             }
         }
 
