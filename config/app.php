@@ -62,6 +62,12 @@ return [
 
     'policy_review_interval_days' => (int) env('POLICY_REVIEW_INTERVAL_DAYS', 60),
 
+    // Fixed number of distinct Management Board approvals (and, symmetrically,
+    // rejections) required to settle the management stage. The effective
+    // requirement is capped at the current number of management users so a
+    // board smaller than this value can still publish.
+    'policy_management_approval_votes' => (int) env('POLICY_MANAGEMENT_APPROVAL_VOTES', 2),
+
     'asset_url' => env('ASSET_URL'),
 
     /*

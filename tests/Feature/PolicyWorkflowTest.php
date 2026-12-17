@@ -20,6 +20,10 @@ class PolicyWorkflowTest extends TestCase
         parent::setUp();
 
         $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+
+        // Pin the management threshold so the suite does not depend on
+        // the developer's POLICY_MANAGEMENT_APPROVAL_VOTES .env value.
+        config(['app.policy_management_approval_votes' => 2]);
     }
 
     public function test_policy_requires_sponsor_compliance_and_management_approval(): void
@@ -118,6 +122,9 @@ class PolicyWorkflowTest extends TestCase
             ->assertOk()
             ->assertJsonPath('status.slug', 'management_review');
 
+        // Management requires a fixed number of distinct approvals
+        // (POLICY_MANAGEMENT_APPROVAL_VOTES, default 2), regardless of
+        // board size — five board members exist here.
         Sanctum::actingAs($executive);
 
         $this->postJson("/api/policies/{$uuid}/approve", [
@@ -126,30 +133,16 @@ class PolicyWorkflowTest extends TestCase
             ->assertOk()
             ->assertJsonPath('status.slug', 'management_review');
 
-        Sanctum::actingAs($boardMemberTwo);
-        $this->postJson("/api/policies/{$uuid}/approve", [
-            'comments' => 'Second management approval.',
-        ])
-            ->assertOk()
-            ->assertJsonPath('status.slug', 'management_review');
-
         Sanctum::actingAs($boardMemberThree);
         $this->postJson("/api/policies/{$uuid}/reject", [
-            'comments' => 'First management rejection.',
+            'comments' => 'Management rejection.',
         ])
             ->assertOk()
             ->assertJsonPath('status.slug', 'management_review');
 
-        Sanctum::actingAs($boardMemberFour);
-        $this->postJson("/api/policies/{$uuid}/reject", [
-            'comments' => 'Second management rejection.',
-        ])
-            ->assertOk()
-            ->assertJsonPath('status.slug', 'management_review');
-
-        Sanctum::actingAs($boardMemberFive);
+        Sanctum::actingAs($boardMemberTwo);
         $this->postJson("/api/policies/{$uuid}/approve", [
-            'comments' => 'The fifth vote breaks the two-to-two split.',
+            'comments' => 'The second distinct management approval publishes the policy.',
         ])
             ->assertOk()
             ->assertJsonPath('status.slug', 'published');
@@ -175,14 +168,14 @@ class PolicyWorkflowTest extends TestCase
             'approver_id' => $executive->id,
         ]);
         $this->assertSame(
-            3,
+            2,
             \App\Models\PolicyApproval::where('stage', 'management')
                 ->where('decision', 'approved')
                 ->distinct()
                 ->count('approver_id')
         );
         $this->assertSame(
-            2,
+            1,
             \App\Models\PolicyApproval::where('stage', 'management')
                 ->where('decision', 'rejected')
                 ->distinct()
@@ -191,14 +184,14 @@ class PolicyWorkflowTest extends TestCase
         $this->assertDatabaseHas('policy_audit_events', [
             'policy_id' => $policyId,
             'event' => 'approved',
-            'actor_id' => $boardMemberFive->id,
+            'actor_id' => $boardMemberTwo->id,
             'from_status' => 'management_review',
             'to_status' => 'approved',
         ]);
         $this->assertDatabaseHas('policy_audit_events', [
             'policy_id' => $policyId,
             'event' => 'published',
-            'actor_id' => $boardMemberFive->id,
+            'actor_id' => $boardMemberTwo->id,
             'from_status' => 'approved',
             'to_status' => 'published',
         ]);
@@ -415,7 +408,7 @@ class PolicyWorkflowTest extends TestCase
             $response = $this->postJson("/api/policies/{$uuid}/approve")->assertOk();
         }
         $response->assertJsonPath('status.slug', 'management_review');
-        foreach ($managementReviewers->take(3) as $reviewer) {
+        foreach ($managementReviewers->take(2) as $reviewer) {
             Sanctum::actingAs($reviewer);
             $response = $this->postJson("/api/policies/{$uuid}/approve")->assertOk();
         }
@@ -486,7 +479,7 @@ class PolicyWorkflowTest extends TestCase
             $response = $this->postJson("/api/policies/{$uuid}/approve")->assertOk();
         }
         $response->assertJsonPath('status.slug', 'management_review');
-        foreach ($managementReviewers->take(3) as $reviewer) {
+        foreach ($managementReviewers->take(2) as $reviewer) {
             Sanctum::actingAs($reviewer);
             $response = $this->postJson("/api/policies/{$uuid}/approve")->assertOk();
         }

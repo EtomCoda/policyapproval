@@ -13,9 +13,9 @@ Roles (single role per user, seeded): `user`, `sponsor`, `assurance`,
 2. Only the assigned sponsor may approve / request revision / reject.
 3. `assurance_compliance_review` — a single approval by any assurance
    member settles the stage (no group vote).
-4. `management_review` — management group vote
-   (1 if the group has 1 member, else `max(2, floor(75% × group))`);
-   reaching quorum auto-publishes
+4. `management_review` — a fixed number of distinct Management Board
+   approvals, `POLICY_MANAGEMENT_APPROVAL_VOTES` (default 2; capped at
+   the current board size); reaching it auto-publishes
    (`approved` → `published`, review date = +`POLICY_REVIEW_INTERVAL_DAYS`).
 5. Revision returns to the owner (`revision_requested`); rejection is
    revisable by the owner (edit → resubmit as a new version).

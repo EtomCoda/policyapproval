@@ -562,12 +562,23 @@ class PolicyWorkflow
             ->count();
         // Assurance & Compliance decides as a department: a single
         // approval (or rejection) from any assurance member settles the
-        // stage — no group vote. Management keeps its quorum rule.
-        $requiredVotes = $groupSlug === 'assurance'
-            ? 1
-            : ($groupSize <= 1
+        // stage — no group vote.
+        // Management Board: a fixed number of distinct approvals, set by
+        // POLICY_MANAGEMENT_APPROVAL_VOTES (config
+        // app.policy_management_approval_votes, default 2). The effective
+        // requirement is capped at the current board size so a board
+        // smaller than the configured value can still publish (all of its
+        // members must then agree).
+        if ($groupSlug === 'assurance') {
+            $requiredVotes = 1;
+        } elseif ($groupSlug === 'management') {
+            $configured = max(1, (int) config('app.policy_management_approval_votes', 2));
+            $requiredVotes = $groupSize > 0 ? min($configured, $groupSize) : $configured;
+        } else {
+            $requiredVotes = $groupSize <= 1
                 ? 1
-                : max(2, (int) floor($groupSize * 0.75)));
+                : max(2, (int) floor($groupSize * 0.75));
+        }
         $approvals = PolicyApproval::query()
             ->where('policy_version_id', $versionId)
             ->where('stage', $stage)

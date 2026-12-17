@@ -115,6 +115,11 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::post('/auth/logout', [AuthController::class, 'logout']);
 });
 
+// Bulk user creation: Super Admin only.
+Route::middleware(['auth:sanctum', 'role:super-admin'])->group(function () {
+    Route::post('/users/bulk', [UserController::class, 'bulkStore']);
+});
+
 Route::middleware(['auth:sanctum', 'role:admin,super-admin'])->group(function () {
     Route::apiResource('users', UserController::class);
 });

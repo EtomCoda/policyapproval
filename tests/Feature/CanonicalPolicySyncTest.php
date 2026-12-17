@@ -156,6 +156,50 @@ class CanonicalPolicySyncTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_management_votes_required_is_the_configured_fixed_number(): void
+    {
+        // POLICY_MANAGEMENT_APPROVAL_VOTES=2 (config default): with a
+        // four-member board the old percentage formula would have
+        // required 3, the fixed value requires exactly 2.
+        config(['app.policy_management_approval_votes' => 2]);
+
+        $owner = $this->user('user');
+        $sponsor = $this->user('sponsor');
+        $assurance = $this->user('assurance');
+        $board = [
+            $this->user('management'),
+            $this->user('management'),
+            $this->user('management'),
+            $this->user('management'),
+        ];
+
+        ['uuid' => $uuid] = $this->draftPolicy($owner);
+        $this->postJson("/api/policies/{$uuid}/submit", ['sponsor_id' => $sponsor->id])->assertOk();
+
+        Sanctum::actingAs($sponsor);
+        $this->postJson("/api/policies/{$uuid}/approve")->assertOk();
+
+        Sanctum::actingAs($assurance);
+        $this->postJson("/api/policies/{$uuid}/approve")
+            ->assertOk()
+            ->assertJsonPath('status.slug', 'management_review');
+
+        Sanctum::actingAs($board[0]);
+        $this->getJson("/api/policies/{$uuid}")
+            ->assertOk()
+            ->assertJsonPath('vote_counts.group_size', 4)
+            ->assertJsonPath('vote_counts.required_votes', 2);
+
+        $this->postJson("/api/policies/{$uuid}/approve")
+            ->assertOk()
+            ->assertJsonPath('status.slug', 'management_review');
+
+        Sanctum::actingAs($board[1]);
+        $this->postJson("/api/policies/{$uuid}/approve")
+            ->assertOk()
+            ->assertJsonPath('status.slug', 'published');
+    }
+
     public function test_sponsor_review_scope_lists_only_assigned_policies(): void
     {
         $owner = $this->user('user');
@@ -234,6 +278,77 @@ class CanonicalPolicySyncTest extends TestCase
         $download = $this->get("/api/policies/{$uuid}/attachments/{$attachmentId}/download");
         $download->assertOk();
         $this->assertStringContainsString('attachment', $download->headers->get('Content-Disposition') ?? '');
+    }
+
+    public function test_super_admin_can_create_users_in_bulk(): void
+    {
+        $superAdmin = $this->user('super-admin');
+        $sponsorRole = $this->role('sponsor');
+        $adminRole = $this->role('admin');
+        $department = Department::create(['name' => 'Bulk Dept']);
+
+        Sanctum::actingAs($superAdmin);
+
+        $response = $this->postJson('/api/users/bulk', [
+            'default_password' => 'bulk-default-123',
+            'users' => [
+                [
+                    'name' => 'Bulk Sponsor',
+                    'email' => 'bulk-sponsor@example.test',
+                    'password' => 'bulk-pass-123',
+                    'department_id' => $department->id,
+                    'user_role_id' => $sponsorRole->id,
+                ],
+                ['name' => 'Bulk Plain', 'email' => 'bulk-plain@example.test'],
+                [
+                    'name' => 'Bulk Admin',
+                    'email' => 'bulk-admin@example.test',
+                    'user_role_id' => $adminRole->id,
+                ],
+            ],
+        ])->assertCreated()->assertJsonPath('created', 3);
+
+        $this->assertSame(3, count($response->json('users')));
+
+        $sponsor = User::where('email', 'bulk-sponsor@example.test')->firstOrFail();
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('bulk-pass-123', $sponsor->password));
+        $this->assertSame($sponsorRole->id, $sponsor->user_role_id);
+        $this->assertSame($department->id, $sponsor->department_id);
+
+        $plain = User::where('email', 'bulk-plain@example.test')->firstOrFail();
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('bulk-default-123', $plain->password));
+        $this->assertSame('user', $plain->userRole->name);
+
+        $admin = User::where('email', 'bulk-admin@example.test')->firstOrFail();
+        $this->assertSame('admin', $admin->userRole->name);
+    }
+
+    public function test_admin_cannot_create_users_in_bulk(): void
+    {
+        Sanctum::actingAs($this->user('admin'));
+
+        $this->postJson('/api/users/bulk', [
+            'users' => [['name' => 'Nope', 'email' => 'bulk-nope@example.test']],
+        ])->assertForbidden();
+
+        $this->assertDatabaseMissing('users', ['email' => 'bulk-nope@example.test']);
+    }
+
+    public function test_bulk_creation_rejects_duplicate_emails_without_creating_any(): void
+    {
+        Sanctum::actingAs($this->user('super-admin'));
+
+        $this->postJson('/api/users/bulk', [
+            'users' => [
+                ['name' => 'First', 'email' => 'bulk-dup@example.test'],
+                ['name' => 'Unique', 'email' => 'bulk-unique@example.test'],
+                ['name' => 'Duplicate', 'email' => 'BULK-DUP@example.test'],
+            ],
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('users.2.email');
+
+        $this->assertDatabaseMissing('users', ['email' => 'bulk-dup@example.test']);
+        $this->assertDatabaseMissing('users', ['email' => 'bulk-unique@example.test']);
     }
 
     public function test_system_roles_cannot_be_renamed_or_deleted(): void

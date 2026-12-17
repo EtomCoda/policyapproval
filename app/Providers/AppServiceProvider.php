@@ -30,9 +30,13 @@ class AppServiceProvider extends ServiceProvider
         // collections still return Laravel's {data, links, meta} envelope.
         JsonResource::withoutWrapping();
 
-        if (!app()->runningInConsole() || env('APP_ENV') === 'production') {
-        URL::forceScheme('https');
-    }
+        // Force HTTPS only in production. Doing this on every web request
+        // (the previous condition) also forced https:// URLs on local http
+        // servers, which breaks absolute asset URLs — e.g. Swagger UI's
+        // /docs/asset/*.js files fail to load on http://localhost.
+        if (app()->environment('production')) {
+            URL::forceScheme('https');
+        }
         //
     }
 }
