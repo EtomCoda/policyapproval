@@ -17,6 +17,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             PolicyStatusSeeder::class,
             PolicyCategorySeeder::class,
+            PolicyTypeSeeder::class,
             DepartmentsTableSeeder::class,
             UserRoleSeeder::class,
             UserSeeder::class,

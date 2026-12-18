@@ -744,6 +744,50 @@
                 }
             ]
         },
+        "/api/users/bulk": {
+            "post": {
+                "tags": [
+                    "Users"
+                ],
+                "summary": "Create many users in one transaction (super-admin only)",
+                "operationId": "postUsersBulk",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "users"
+                                ],
+                                "properties": {
+                                    "users": {
+                                        "description": "Each item: name and email (required), plus optional password, department_id and user_role_id",
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object"
+                                        }
+                                    },
+                                    "default_password": {
+                                        "type": "string",
+                                        "format": "password",
+                                        "nullable": true
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Users created"
+                    },
+                    "422": {
+                        "description": "Validation failed; per-row errors are keyed users.{index}.field"
+                    }
+                }
+            }
+        },
         "/api/user": {
             "get": {
                 "tags": [
@@ -756,6 +800,233 @@
                         "description": "Authenticated user"
                     }
                 }
+            }
+        },
+        "/api/categories": {
+            "get": {
+                "tags": [
+                    "Categories"
+                ],
+                "summary": "List policy categories with parents and children",
+                "operationId": "getCategories",
+                "responses": {
+                    "200": {
+                        "description": "Categories"
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Categories"
+                ],
+                "summary": "Create a category (assurance, admin or super-admin)",
+                "operationId": "postCategories",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "name"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "parent_id": {
+                                        "type": "integer",
+                                        "nullable": true
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Category created"
+                    }
+                }
+            }
+        },
+        "/api/categories/{category}": {
+            "put": {
+                "tags": [
+                    "Categories"
+                ],
+                "summary": "Update a category (assurance, admin or super-admin)",
+                "operationId": "putCategoriesByCategory",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "name"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "parent_id": {
+                                        "type": "integer",
+                                        "nullable": true
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Category updated"
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "Categories"
+                ],
+                "summary": "Delete a category (assurance, admin or super-admin)",
+                "operationId": "deleteCategoriesByCategory",
+                "responses": {
+                    "204": {
+                        "description": "Category deleted"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "category",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/policy-types": {
+            "get": {
+                "tags": [
+                    "Policy Types"
+                ],
+                "summary": "List policy types",
+                "operationId": "getPolicyTypes",
+                "responses": {
+                    "200": {
+                        "description": "Policy types"
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Policy Types"
+                ],
+                "summary": "Create a policy type (assurance, admin or super-admin)",
+                "operationId": "postPolicyTypes",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "name"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "description": {
+                                        "type": "string",
+                                        "nullable": true
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Policy type created"
+                    }
+                }
+            }
+        },
+        "/api/policy-types/{policyType}": {
+            "put": {
+                "tags": [
+                    "Policy Types"
+                ],
+                "summary": "Update a policy type (assurance, admin or super-admin)",
+                "operationId": "putPolicyTypesByPolicyType",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "name"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "description": {
+                                        "type": "string",
+                                        "nullable": true
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Policy type updated"
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "Policy Types"
+                ],
+                "summary": "Delete a policy type (assurance, admin or super-admin)",
+                "operationId": "deletePolicyTypesByPolicyType",
+                "responses": {
+                    "204": {
+                        "description": "Policy type deleted"
+                    }
+                }
+            },
+            "parameters": [
+                {
+                    "name": "policyType",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ]
+        },
+        "/api/health": {
+            "get": {
+                "tags": [
+                    "Health"
+                ],
+                "summary": "Health check",
+                "operationId": "getHealth",
+                "responses": {
+                    "200": {
+                        "description": "API and database reachable"
+                    }
+                },
+                "security": []
             }
         },
         "/api/policies": {
@@ -1136,7 +1407,7 @@
                 "tags": [
                     "Policies"
                 ],
-                "summary": "Approve at the current stage; Assurance and Management require max(2, floor(75% of group members)) distinct votes, while a one-member group requires one vote",
+                "summary": "Approve at the current stage; a single Assurance approval settles that stage, Management requires POLICY_MANAGEMENT_APPROVAL_VOTES (default 2) distinct approvals",
                 "operationId": "postPoliciesByPolicyApprove",
                 "requestBody": {
                     "content": {
@@ -1218,7 +1489,7 @@
                 "tags": [
                     "Policies"
                 ],
-                "summary": "Cast a rejection vote; Assurance and Management require max(2, floor(75% of group members)) distinct votes",
+                "summary": "Cast a rejection; a single Assurance rejection rejects the policy, Management requires POLICY_MANAGEMENT_APPROVAL_VOTES (default 2) distinct rejections",
                 "operationId": "postPoliciesByPolicyReject",
                 "requestBody": {
                     "required": true,
@@ -1640,6 +1911,18 @@
         {
             "name": "User roles",
             "description": "User roles"
+        },
+        {
+            "name": "Categories",
+            "description": "Categories"
+        },
+        {
+            "name": "Policy Types",
+            "description": "Policy Types"
+        },
+        {
+            "name": "Health",
+            "description": "Health"
         },
         {
             "name": "Policies",

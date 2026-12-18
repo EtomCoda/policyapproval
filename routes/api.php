@@ -7,6 +7,7 @@ use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PolicyController;
+use App\Http\Controllers\PolicyTypeController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserRoleController;
 use Illuminate\Http\Request;
@@ -78,14 +79,19 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::patch('/notifications/read-all', [NotificationController::class, 'markAllAsRead']);
     Route::patch('/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
 
-    // Policy categories (read for any authenticated user once loaded)
+    // Policy categories and types (read for any authenticated user once loaded)
     Route::get('/categories', [CategoryController::class, 'index']);
+    Route::get('/policy-types', [PolicyTypeController::class, 'index']);
 
     // Mutations are limited to assurance / admin users.
     Route::middleware(['role:assurance,admin,super-admin'])->group(function () {
         Route::post('/categories', [CategoryController::class, 'store']);
         Route::put('/categories/{category}', [CategoryController::class, 'update']);
         Route::delete('/categories/{category}', [CategoryController::class, 'destroy']);
+
+        Route::post('/policy-types', [PolicyTypeController::class, 'store']);
+        Route::put('/policy-types/{policyType}', [PolicyTypeController::class, 'update']);
+        Route::delete('/policy-types/{policyType}', [PolicyTypeController::class, 'destroy']);
     });
 
     // Department mutations: admin + super-admin only (reads stay open).

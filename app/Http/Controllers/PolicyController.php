@@ -36,6 +36,7 @@ class PolicyController extends Controller
             'owner',
             'department',
             'category',
+            'policyType',
             'currentVersion.sponsor',
             'currentVersion.approvals.approver',
             'publishedVersion',
@@ -79,6 +80,7 @@ class PolicyController extends Controller
             'policy_code' => 'prohibited',
             'department_id' => 'nullable|exists:departments,id',
             'category_id' => 'nullable|exists:policy_categories,id',
+            'policy_type_id' => 'nullable|exists:policy_types,id',
         ]);
 
         $draftStatus = PolicyStatus::where('slug', 'draft')->firstOrFail();
@@ -105,7 +107,7 @@ class PolicyController extends Controller
         });
 
         return (new PolicyResource(
-            $this->withPolicyRelations($policy->load(['status', 'owner', 'department', 'category', 'versions']))
+            $this->withPolicyRelations($policy->load(['status', 'owner', 'department', 'category', 'policyType', 'versions']))
         ))->response()->setStatusCode(201);
     }
 
@@ -119,6 +121,7 @@ class PolicyController extends Controller
                 'owner',
                 'department',
                 'category',
+                'policyType',
                 'versions.sponsor',
                 'versions.basedOnVersion',
                 'versions.approvals.approver',
@@ -142,6 +145,7 @@ class PolicyController extends Controller
             'policy_code' => 'prohibited',
             'department_id' => 'nullable|exists:departments,id',
             'category_id' => 'nullable|exists:policy_categories,id',
+            'policy_type_id' => 'nullable|exists:policy_types,id',
         ]);
 
         $policy->update($validated);
@@ -155,7 +159,7 @@ class PolicyController extends Controller
         ]);
 
         return new PolicyResource(
-            $this->withPolicyRelations($policy->fresh(['status', 'owner', 'department', 'category', 'versions']))
+            $this->withPolicyRelations($policy->fresh(['status', 'owner', 'department', 'category', 'policyType', 'versions']))
         );
     }
 
@@ -205,7 +209,7 @@ class PolicyController extends Controller
 
         $user = $request->user();
 
-        $query = Policy::with(['status', 'owner', 'department', 'category', 'currentVersion.sponsor', 'currentVersion.approvals.approver', 'publishedVersion'])
+        $query = Policy::with(['status', 'owner', 'department', 'category', 'policyType', 'currentVersion.sponsor', 'currentVersion.approvals.approver', 'publishedVersion'])
             ->whereNotNull('review_date')
             ->where('review_date', '<=', now()->addDays(30)->toDateString())
             ->whereHas('status', fn ($builder) =>
@@ -417,6 +421,7 @@ class PolicyController extends Controller
             'owner',
             'department',
             'category',
+            'policyType',
             'currentVersion.sponsor',
             'currentVersion.approvals.approver',
             'publishedVersion',

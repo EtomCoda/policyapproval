@@ -9,6 +9,7 @@ use App\Models\PolicyStatus;
 use App\Models\PolicyVersion;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -555,11 +556,23 @@ class PolicyWorkflow
 
     private function groupVoteCounts(Policy $policy, string $stage, string $groupSlug): array
     {
-        $versionId = $policy->versions()->latest('version_number')->value('id');
+        // Prefer the already-eager-loaded current version (list/detail
+        // responses load it with approvals) to avoid per-policy queries
+        // when serializing up to 100 policies. Write paths lock a fresh
+        // Policy without relations and fall through to the queries below.
+        $currentVersion = $policy->relationLoaded('currentVersion') ? $policy->currentVersion : null;
+        $versionId = $currentVersion?->id
+            ?? $policy->versions()->latest('version_number')->value('id');
 
-        $groupSize = User::query()
-            ->whereHas('userRole', fn ($query) => $query->where('name', $groupSlug))
-            ->count();
+        // Group sizes change rarely; a 60-second cache keeps list/index
+        // responses (which compute vote counts per policy) cheap.
+        $groupSize = Cache::remember(
+            "policy_review_group_size_{$groupSlug}",
+            60,
+            fn () => User::query()
+                ->whereHas('userRole', fn ($query) => $query->where('name', $groupSlug))
+                ->count()
+        );
         // Assurance & Compliance decides as a department: a single
         // approval (or rejection) from any assurance member settles the
         // stage — no group vote.
@@ -579,18 +592,33 @@ class PolicyWorkflow
                 ? 1
                 : max(2, (int) floor($groupSize * 0.75));
         }
-        $approvals = PolicyApproval::query()
-            ->where('policy_version_id', $versionId)
-            ->where('stage', $stage)
-            ->where('decision', 'approved')
-            ->distinct()
-            ->count('approver_id');
-        $rejections = PolicyApproval::query()
-            ->where('policy_version_id', $versionId)
-            ->where('stage', $stage)
-            ->where('decision', 'rejected')
-            ->distinct()
-            ->count('approver_id');
+        if ($currentVersion && $currentVersion->relationLoaded('approvals')) {
+            $approvals = $currentVersion->approvals
+                ->where('stage', $stage)
+                ->where('decision', 'approved')
+                ->pluck('approver_id')
+                ->unique()
+                ->count();
+            $rejections = $currentVersion->approvals
+                ->where('stage', $stage)
+                ->where('decision', 'rejected')
+                ->pluck('approver_id')
+                ->unique()
+                ->count();
+        } else {
+            $approvals = PolicyApproval::query()
+                ->where('policy_version_id', $versionId)
+                ->where('stage', $stage)
+                ->where('decision', 'approved')
+                ->distinct()
+                ->count('approver_id');
+            $rejections = PolicyApproval::query()
+                ->where('policy_version_id', $versionId)
+                ->where('stage', $stage)
+                ->where('decision', 'rejected')
+                ->distinct()
+                ->count('approver_id');
+        }
 
         return [
             'group_size' => $groupSize,

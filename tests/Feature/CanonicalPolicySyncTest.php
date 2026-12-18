@@ -351,6 +351,46 @@ class CanonicalPolicySyncTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => 'bulk-unique@example.test']);
     }
 
+    public function test_policy_types_crud_and_assignment_like_categories(): void
+    {
+        $assurance = $this->user('assurance');
+        Sanctum::actingAs($assurance);
+
+        $created = $this->postJson('/api/policy-types', [
+            'name' => 'Regulatory',
+            'description' => 'Required by law.',
+        ])->assertCreated()->assertJsonPath('slug', 'regulatory');
+
+        $typeId = $created->json('id');
+
+        Sanctum::actingAs($this->user('user'));
+        $this->postJson('/api/policy-types', ['name' => 'Blocked Type'])
+            ->assertForbidden();
+
+        Sanctum::actingAs($this->user('admin'));
+        $this->putJson("/api/policy-types/{$typeId}", [
+            'name' => 'Regulatory Updated',
+            'description' => 'Updated description.',
+        ])->assertOk()->assertJsonPath('name', 'Regulatory Updated');
+
+        // A policy author can attach the type when creating a policy.
+        $owner = $this->user('user');
+        Sanctum::actingAs($owner);
+        $policy = $this->postJson('/api/policies', [
+            'title' => 'Typed Policy',
+            'policy_type_id' => $typeId,
+        ])->assertCreated()
+            ->assertJsonPath('policy_type_id', $typeId)
+            ->assertJsonPath('policy_type.name', 'Regulatory Updated');
+
+        // Types in use cannot be deleted.
+        Sanctum::actingAs($assurance);
+        $this->deleteJson("/api/policy-types/{$typeId}")->assertStatus(409);
+
+        $this->getJson('/api/policy-types')->assertOk()->assertJsonCount(1);
+        $this->assertNotNull($policy->json('uuid'));
+    }
+
     public function test_system_roles_cannot_be_renamed_or_deleted(): void
     {
         $superAdmin = $this->user('super-admin');

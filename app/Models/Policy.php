@@ -20,6 +20,7 @@ class Policy extends Model
         'owner_id',
         'department_id',
         'category_id',
+        'policy_type_id',
         'status_id',
         'effective_date',
         'review_date',
@@ -59,6 +60,11 @@ class Policy extends Model
     public function category()
     {
         return $this->belongsTo(PolicyCategory::class, 'category_id');
+    }
+
+    public function policyType()
+    {
+        return $this->belongsTo(PolicyType::class, 'policy_type_id');
     }
 
     public function status()

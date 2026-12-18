@@ -63,6 +63,12 @@ class PolicyResource extends JsonResource
                 'slug' => $this->category->slug,
                 'parent_id' => $this->category->parent_id,
             ] : null,
+            'policy_type_id' => $this->policy_type_id,
+            'policy_type' => $this->policyType ? [
+                'id' => $this->policyType->id,
+                'name' => $this->policyType->name,
+                'slug' => $this->policyType->slug,
+            ] : null,
             'effective_date' => $this->effective_date?->toDateString(),
             'review_date' => $this->review_date?->toDateString(),
             'archived_at' => $this->archived_at?->toDateString(),
